@@ -316,7 +316,13 @@ function registerAppShellCommands(router: AnyRouter, shellElement: Element): () 
   };
 }
 
-function SidebarControl({ dock }: { dock: boolean }) {
+function SidebarControl({
+  dock,
+  showSidebar,
+}: {
+  readonly dock: boolean;
+  readonly showSidebar: boolean;
+}) {
   const router = useRouter();
   const usagePageOpen = useLocation({ select: (location) => location.pathname === "/usage" });
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
@@ -330,6 +336,8 @@ function SidebarControl({ dock }: { dock: boolean }) {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window keydown listener that toggles the sidebar on its shortcut
   useEffect(() => {
+    // A hidden sidebar would still save the toggle, so the shortcut does nothing without one.
+    if (!showSidebar) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (
@@ -366,7 +374,7 @@ function SidebarControl({ dock }: { dock: boolean }) {
       window.removeEventListener("keydown", onKeyDown, true);
       unsubscribe?.();
     };
-  }, [keybindings, toggleSidebar, usagePageOpen]);
+  }, [keybindings, showSidebar, toggleSidebar, usagePageOpen]);
 
   // The control lives as long as the shell, so it carries the shell's commands. Created
   // once so re-renders never re-register them.
@@ -385,30 +393,32 @@ function SidebarControl({ dock }: { dock: boolean }) {
       )}
       data-sidebar-control=""
     >
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <SidebarTrigger
-              variant={
-                !dock && isSidebarVisible && stageBackdropVariant ? "media-navigation" : "ghost"
-              }
-              className={cn(
-                "pointer-events-auto",
-                !dock &&
-                  isSidebarVisible &&
-                  stageBackdropVariant &&
-                  "relative top-auto translate-y-0",
-              )}
-              aria-label={dock ? "Toggle conversations" : "Toggle main sidebar"}
-              orientation={dock ? "horizontal" : "vertical"}
-            />
-          }
-        />
-        <TooltipPopup side="bottom">
-          {dock ? "Toggle conversations" : "Toggle main sidebar"}
-          {shortcutLabel ? ` (${shortcutLabel})` : ""}
-        </TooltipPopup>
-      </Tooltip>
+      {showSidebar ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <SidebarTrigger
+                variant={
+                  !dock && isSidebarVisible && stageBackdropVariant ? "media-navigation" : "ghost"
+                }
+                className={cn(
+                  "pointer-events-auto",
+                  !dock &&
+                    isSidebarVisible &&
+                    stageBackdropVariant &&
+                    "relative top-auto translate-y-0",
+                )}
+                aria-label={dock ? "Toggle conversations" : "Toggle main sidebar"}
+                orientation={dock ? "horizontal" : "vertical"}
+              />
+            }
+          />
+          <TooltipPopup side="bottom">
+            {dock ? "Toggle conversations" : "Toggle main sidebar"}
+            {shortcutLabel ? ` (${shortcutLabel})` : ""}
+          </TooltipPopup>
+        </Tooltip>
+      ) : null}
     </div>
   );
 }
@@ -428,9 +438,15 @@ function ConversationDock({ routeReveal }: { routeReveal: SidebarRouteReveal }) 
   );
 }
 
-export function AppSidebarLayout({ children }: { children: ReactNode }) {
+export function AppSidebarLayout({
+  children,
+  showSidebar = true,
+}: {
+  children: ReactNode;
+  showSidebar?: boolean;
+}) {
   const sidebarArea = workspaceAreaProps("sidebar", 0, "Threads");
-  const dockLayout = !useMediaQuery("max-md");
+  const dockLayout = !useMediaQuery("max-md") && showSidebar;
   const { theme, themeHalves, resolvedTheme } = useTheme();
   const isAfterglow = resolveThemeHalf(theme, themeHalves, resolvedTheme) === "afterglow";
   const frameHour = useFrameHour(isAfterglow);
@@ -501,11 +517,13 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
         className={cn("h-dvh! min-h-0!", dockLayout && "flex-col")}
         data-conversation-layout={dockLayout ? "dock" : undefined}
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
-        defaultOpen
+        storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}
       >
-        <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
-        {dockLayout ? null : (
+        {showSidebar ? (
+          <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
+        ) : null}
+        {showSidebar && !dockLayout ? (
           <Sidebar
             side="left"
             collapsible="offcanvas"
@@ -527,11 +545,11 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
             <ThreadSidebar routeReveal={sidebarRouteReveal} />
             <SidebarRail onDoubleClick={resetSidebarWidth} />
           </Sidebar>
-        )}
+        ) : null}
         {dockLayout ? <div data-conversation-workspace="">{children}</div> : children}
         {dockLayout ? <ConversationDock routeReveal={sidebarRouteReveal} /> : null}
         <BackgroundThreadAnnouncer />
-        <SidebarControl dock={dockLayout} />
+        <SidebarControl dock={dockLayout} showSidebar={showSidebar} />
         {isElectron ? <HistorySwipeNavigation /> : null}
       </SidebarProvider>
     </PanelAnimationSuppressionProvider>

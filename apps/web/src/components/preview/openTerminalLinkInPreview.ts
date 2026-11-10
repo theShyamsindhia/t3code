@@ -11,7 +11,7 @@ import {
   resolveBrowserLinkTargetPreference,
 } from "~/browser/browserLinkTarget";
 import {
-  BrowserSettingsReadError,
+  isBrowserSettingsReadError,
   openUrlInPreview,
   type OpenPreviewMutation,
 } from "~/browser/openFileInPreview";
@@ -80,7 +80,7 @@ export async function openTerminalLinkInPreview<E>(
       return;
     }
     const failure = squashAtomCommandFailure(result);
-    if (failure instanceof BrowserSettingsReadError) throw failure.cause;
+    if (isBrowserSettingsReadError(failure)) throw failure.cause;
     if (isLocalServerUrl(input.url)) throw failure;
     console.error(
       new TerminalLinkPreviewOpenError({
