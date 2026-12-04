@@ -18,7 +18,7 @@ export function CanvasPanel({
   onSubmit?: ((text: string) => Promise<boolean>) | undefined;
 }) {
   const gt = useGT();
-  const canvasLabel = gt("Canvas", { $context: "panel where the agent shows interactive widgets" });
+  const canvasLabel = gt({ context: "panel where the agent shows interactive widgets" })`Canvas`;
   // Widgets are completed tool calls, which the quiet items keep whole.
   const rows = useQuietThreadVisibleTurnItems(threadDetailRef);
   const widgets = rows.flatMap((row) => {

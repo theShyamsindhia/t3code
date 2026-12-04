@@ -165,7 +165,7 @@ it.effect(
           ServerSettings.layerTest(),
           Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({}),
           Layer.mock(ProjectionMaintenance.ProjectionMaintenanceV2)({
-            purgeDeletedThread: () => Effect.void,
+            purgeDeletedThread: () => Effect.succeed(0),
           }),
           ThreadCommandExecutor.layer,
         ),

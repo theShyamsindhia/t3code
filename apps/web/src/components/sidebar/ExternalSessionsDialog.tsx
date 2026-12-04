@@ -55,7 +55,7 @@ export function ExternalSessionsDialog() {
           error:
             result._tag === "Success"
               ? null
-              : gt("Could not scan this environment. Reopen Sync to try again."),
+              : gt`Could not scan this environment. Reopen Sync to try again.`,
         };
       }),
     );
@@ -77,7 +77,7 @@ export function ExternalSessionsDialog() {
         setScans((items) =>
           items.map((item) =>
             item.environmentId === scan.environmentId
-              ? { ...item, error: gt("Could not save selection. Reopen Sync to try again.") }
+              ? { ...item, error: gt`Could not save selection. Reopen Sync to try again.` }
               : item,
           ),
         );
@@ -89,7 +89,7 @@ export function ExternalSessionsDialog() {
   const selectedCount = scans.reduce((count, scan) => count + scan.selected.length, 0);
   return (
     <>
-      <SidebarHeaderIconButton label={gt("Sync conversations")} onClick={() => void scan()}>
+      <SidebarHeaderIconButton label={gt`Sync conversations`} onClick={() => void scan()}>
         <RefreshCwIcon />
       </SidebarHeaderIconButton>
       <Dialog

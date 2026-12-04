@@ -32,13 +32,11 @@ function ThreadPreview({ thread }: { thread: EnvironmentThreadShell }) {
   return (
     <>
       <span data-dock-preview-status="">
-        {detail.status === "cached"
-          ? gt("{status} · Cached", { status: preview.label })
-          : preview.label}
+        {detail.status === "cached" ? gt`${{ status: preview.label }} · Cached` : preview.label}
       </span>
       <p>
         {Option.isNone(detail.data) && Option.isSome(detail.error)
-          ? gt("Preview unavailable. Open this chat to reconnect.")
+          ? gt`Preview unavailable. Open this chat to reconnect.`
           : preview.text}
       </p>
     </>
@@ -81,7 +79,7 @@ export function ConversationDockSwitcher(props: {
           <span data-dock-preview-status="">
             <T>Unsent draft</T>
           </span>
-          <p>{entry.text || gt("Attachments ready to send.")}</p>
+          <p>{entry.text || gt`Attachments ready to send.`}</p>
         </>
       )}
     </div>,

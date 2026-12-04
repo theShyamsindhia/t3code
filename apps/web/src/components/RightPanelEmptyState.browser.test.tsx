@@ -21,6 +21,7 @@ async function renderLauncher(
   const screen = await render(
     <RightPanelEmptyState
       {...actions}
+      open
       sculpted
       browserProfiles={[]}
       browserAvailable
@@ -57,15 +58,15 @@ describe("sculpted surface launcher", () => {
   it("reveals and hides the secondary tools while keeping their shortcuts available", async () => {
     const { actions, screen, container } = await renderLauncher();
     await using _screen = screen;
-    expect(container.textContent).not.toContain("Linked pull requests");
+    expect(container.textContent).not.toContain("Linked items");
     const launcher = container.querySelector('[aria-label="Open a surface"]')!;
     await key(launcher, "l");
     expect(actions.onAddPullRequests).toHaveBeenCalledOnce();
 
     await act(() => moreButton(container)!.click());
-    expect(container.textContent).toContain("Linked pull requests");
+    expect(container.textContent).toContain("Linked items");
     await act(() => moreButton(container)!.click());
-    expect(container.textContent).not.toContain("Linked pull requests");
+    expect(container.textContent).not.toContain("Linked items");
     await key(launcher, "m");
     expect(actions.onAddDevice).toHaveBeenCalledOnce();
   });
@@ -116,7 +117,7 @@ describe("sculpted surface launcher", () => {
     const { screen, container } = await renderLauncher({ sculpted: false });
     await using _screen = screen;
     expect(moreButton(container)).toBeUndefined();
-    expect(container.textContent).toContain("Linked pull requests");
+    expect(container.textContent).toContain("Linked items");
     expect(container.textContent).toContain("Device");
   });
 });

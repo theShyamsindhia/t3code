@@ -21,18 +21,18 @@ export function PreviewControlButton({
   const [pending, setPending] = useState(false);
   const paused = control === "paused";
   const label = paused
-    ? gt("Resume", { $context: "button, hands browser control back to the agent" })
-    : gt("Take over", { $context: "button, takes browser control from the agent" });
+    ? gt({ context: "button, hands browser control back to the agent" })`Resume`
+    : gt({ context: "button, takes browser control from the agent" })`Take over`;
   const owner = paused
-    ? gt("You", { $context: "who controls the browser tab" })
+    ? gt({ context: "who controls the browser tab" })`You`
     : controller === "agent"
-      ? gt("Agent", { $context: "who controls the browser tab" })
+      ? gt({ context: "who controls the browser tab" })`Agent`
       : null;
   const ariaLabel = paused
-    ? gt("You has browser control. Resume")
+    ? gt`You has browser control. Resume`
     : controller === "agent"
-      ? gt("Agent has browser control. Take over")
-      : gt("Agent access ready. Take over");
+      ? gt`Agent has browser control. Take over`
+      : gt`Agent access ready. Take over`;
   const Icon = paused ? Play : Hand;
 
   const toggle = async () => {
@@ -41,7 +41,7 @@ export function PreviewControlButton({
     try {
       await previewBridge.automation.setPaused(tabId, !paused);
     } catch {
-      toastManager.add({ type: "error", title: gt("Couldn’t change browser control. Try again.") });
+      toastManager.add({ type: "error", title: gt`Couldn’t change browser control. Try again.` });
     } finally {
       setPending(false);
     }
@@ -66,12 +66,12 @@ export function PreviewControlButton({
       </TooltipTrigger>
       <TooltipPopup>
         {paused
-          ? gt("You’re in control. Resume lets the agent inspect this page and continue.")
+          ? gt`You’re in control. Resume lets the agent inspect this page and continue.`
           : control === "needs-snapshot"
-            ? gt("Agent access resumed. A fresh snapshot is required before its next action.")
+            ? gt`Agent access resumed. A fresh snapshot is required before its next action.`
             : controller === "agent"
-              ? gt("The agent is using this tab. Click or type in the page to take over.")
-              : gt("Agent access is ready. Take over to keep its actions paused in this tab.")}
+              ? gt`The agent is using this tab. Click or type in the page to take over.`
+              : gt`Agent access is ready. Take over to keep its actions paused in this tab.`}
       </TooltipPopup>
     </Tooltip>
   );

@@ -60,7 +60,7 @@ export function ChatGptAccountPicker({
         </DialogHeader>
         <DialogPanel>
           <RadioGroup
-            aria-label={gt("ChatGPT account to connect")}
+            aria-label={gt`ChatGPT account to connect`}
             disabled={disabled}
             value={selectedMethodId}
             onValueChange={(value) => setSelection(value)}

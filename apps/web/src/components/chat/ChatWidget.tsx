@@ -106,13 +106,13 @@ export function ChatWidget({
           )}
           <Menu>
             <MenuTrigger
-              render={<Button size="icon-xs" variant="ghost" aria-label={gt("Widget options")} />}
+              render={<Button size="icon-xs" variant="ghost" aria-label={gt`Widget options`} />}
             >
               <Ellipsis />
             </MenuTrigger>
             <MenuPopup align="end">
               <MenuItem onClick={() => setShowDescription((current) => !current)}>
-                {showDescription ? gt("Hide instructions") : gt("Instructions")}
+                {showDescription ? gt`Hide instructions` : gt`Instructions`}
               </MenuItem>
               {open && (
                 <>
@@ -146,7 +146,7 @@ export function ChatWidget({
             <div>
               <Textarea
                 autoFocus
-                aria-label={gt("Your reply")}
+                aria-label={gt`Your reply`}
                 value={reply.text}
                 maxLength={WIDGET_REPLY_LIMIT}
                 rows={2}
@@ -161,10 +161,10 @@ export function ChatWidget({
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div className="flex items-center gap-3 text-xs">
               <InlineButton tone="muted" onClick={() => setEditing((current) => !current)}>
-                {editing ? gt("Done editing") : gt("Edit reply")}
+                {editing ? gt`Done editing` : gt`Edit reply`}
               </InlineButton>
               <span role="status" className="text-muted-foreground">
-                {reply.sent ? gt("Sent to this chat.") : ""}
+                {reply.sent ? gt`Sent to this chat.` : ""}
               </span>
             </div>
             {!reply.sent && (
@@ -191,7 +191,7 @@ export function ChatWidget({
                   }
                 }}
               >
-                {sending ? gt("Sending…") : gt("Send reply")}
+                {sending ? gt`Sending…` : gt`Send reply`}
               </Button>
             )}
           </div>

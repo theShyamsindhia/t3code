@@ -29,10 +29,7 @@ export function ExternalConversationNotice(props: {
     inFlight.current = true;
     try {
       const confirmed = await readLocalApi()?.dialogs.confirm(
-        gt(
-          "Stop work in {source} before continuing. Have you stopped it? T3 will resume this session when you send your next message.",
-          { source },
-        ),
+        gt`Stop work in ${{ source }} before continuing. Have you stopped it? T3 will resume this session when you send your next message.`,
       );
       if (!confirmed) return;
       setBusy(true);
@@ -46,9 +43,7 @@ export function ExternalConversationNotice(props: {
       });
       if (result._tag !== "Success" || result.value.threadId === undefined) {
         setError(
-          gt(
-            "Could not take over this conversation. Your original session is unchanged. Try again.",
-          ),
+          gt`Could not take over this conversation. Your original session is unchanged. Try again.`,
         );
         return;
       }

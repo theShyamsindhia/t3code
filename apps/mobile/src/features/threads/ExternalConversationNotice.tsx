@@ -47,9 +47,7 @@ export function ExternalConversationNotice(props: {
       });
       if (result._tag !== "Success" || result.value.threadId === undefined) {
         setError(
-          gt(
-            "Could not take over this conversation. Your original session is unchanged. Try again.",
-          ),
+          gt`Could not take over this conversation. Your original session is unchanged. Try again.`,
         );
         return;
       }
@@ -85,17 +83,14 @@ export function ExternalConversationNotice(props: {
         <Button
           tone="primary"
           disabled={busy}
-          label={busy ? gt("Loading conversation…") : gt("Continue in T3")}
+          label={busy ? gt`Loading conversation…` : gt`Continue in T3`}
           onPress={() =>
             Alert.alert(
-              gt("Continue in T3?"),
-              gt(
-                "Stop work in {source} first. T3 will resume this session when you send your next message.",
-                { source },
-              ),
+              gt`Continue in T3?`,
+              gt`Stop work in ${{ source }} first. T3 will resume this session when you send your next message.`,
               [
-                { text: gt("Cancel"), style: "cancel" },
-                { text: gt("I've stopped it"), onPress: () => void takeOver() },
+                { text: gt`Cancel`, style: "cancel" },
+                { text: gt`I've stopped it`, onPress: () => void takeOver() },
               ],
             )
           }

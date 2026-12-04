@@ -49,7 +49,7 @@ export function useExternalSessionsSheet(
           label: environment.label,
           candidates,
           selected: candidates.filter((c) => c.tracked).map((c) => c.threadId),
-          error: result._tag === "Success" ? null : gt("Could not scan. Reopen Sync to try again."),
+          error: result._tag === "Success" ? null : gt`Could not scan. Reopen Sync to try again.`,
         };
       }),
     );
@@ -75,7 +75,7 @@ export function useExternalSessionsSheet(
         setScans((items) =>
           items.map((item) =>
             item.environmentId === scan.environmentId
-              ? { ...item, error: gt("Could not save. Reopen Sync to try again.") }
+              ? { ...item, error: gt`Could not save. Reopen Sync to try again.` }
               : item,
           ),
         );
@@ -169,12 +169,10 @@ export function useExternalSessionsSheet(
             ))}
           </ScrollView>
           <View className="flex-row justify-end gap-3">
-            <Button label={gt("Cancel")} disabled={busy && scans.length > 0} onPress={close} />
+            <Button label={gt`Cancel`} disabled={busy && scans.length > 0} onPress={close} />
             <Button
               tone="primary"
-              label={
-                busy && scans.length > 0 ? gt("Saving…") : gt("Track selected ({count})", { count })
-              }
+              label={busy && scans.length > 0 ? gt`Saving…` : gt`Track selected (${{ count }})`}
               disabled={busy || !scans.some((scan) => !scan.error)}
               onPress={() => void save()}
             />

@@ -38,7 +38,7 @@ export function PreviewPasswords({
       },
       (cause: unknown) => {
         if (loadGeneration.current === generation)
-          setError(cause instanceof Error ? cause.message : gt("Could not load saved logins."));
+          setError(cause instanceof Error ? cause.message : gt`Could not load saved logins.`);
       },
     );
   };
@@ -52,7 +52,7 @@ export function PreviewPasswords({
       setMessage(await action());
       setData(await passwords.list(tabId));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : gt("Could not update saved logins."));
+      setError(cause instanceof Error ? cause.message : gt`Could not update saved logins.`);
     } finally {
       setBusy(false);
     }
@@ -78,8 +78,8 @@ export function PreviewPasswords({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={gt("Saved logins")}
-            title={gt("Saved logins")}
+            aria-label={gt`Saved logins`}
+            title={gt`Saved logins`}
           />
         }
       >
@@ -108,10 +108,7 @@ export function PreviewPasswords({
                   const result = await passwords.importFile(tabId);
                   return result.cancelled
                     ? ""
-                    : gt("Imported {imported} logins. Skipped {skipped}.", {
-                        imported: result.imported,
-                        skipped: result.skipped,
-                      });
+                    : gt`Imported ${{ imported: result.imported }} logins. Skipped ${{ skipped: result.skipped }}.`;
                 })
               }
             >
@@ -150,7 +147,7 @@ export function PreviewPasswords({
               <div key={login.id} className="rounded-2xl bg-muted/50 p-3">
                 <p className="truncate text-sm font-medium">{login.name}</p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {login.username || gt("No username")} · {login.origin}
+                  {login.username || gt`No username`} · {login.origin}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <label className="flex items-center gap-2 text-xs">
@@ -161,8 +158,8 @@ export function PreviewPasswords({
                         void run(async () => {
                           await passwords.setAgentAccess(tabId, login.id, checked === true);
                           return checked
-                            ? gt("Agent sign-in allowed for this login.")
-                            : gt("Agent sign-in disabled for this login.");
+                            ? gt`Agent sign-in allowed for this login.`
+                            : gt`Agent sign-in disabled for this login.`;
                         })
                       }
                     />
@@ -176,7 +173,7 @@ export function PreviewPasswords({
                       onClick={() =>
                         void run(async () => {
                           await passwords.remove(tabId, login.id);
-                          return gt("Login removed.");
+                          return gt`Login removed.`;
                         })
                       }
                     >
@@ -190,12 +187,8 @@ export function PreviewPasswords({
                         void run(async () => {
                           const result = await passwords.fill(tabId, login.id);
                           return result.status === "filled"
-                            ? gt(
-                                "Login filled. Finish signing in in the browser. Agent page access stays protected until a full navigation.",
-                              )
-                            : gt(
-                                "This form needs your help. Finish signing in in the browser; reload afterward if agent access remains protected.",
-                              );
+                            ? gt`Login filled. Finish signing in in the browser. Agent page access stays protected until a full navigation.`
+                            : gt`This form needs your help. Finish signing in in the browser; reload afterward if agent access remains protected.`;
                         })
                       }
                     >

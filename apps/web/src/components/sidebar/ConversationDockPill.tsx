@@ -165,13 +165,13 @@ export function ConversationDockThreadPill({
                   render={
                     <button
                       type="button"
-                      aria-label={gt("Dismiss Woke notification")}
+                      aria-label={gt`Dismiss Woke notification`}
                       onClick={props.onAcknowledgeWoke}
                       className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs font-medium text-warning-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
                       <AlarmClockIcon aria-hidden className="size-3" />
                       <span role="status">
-                        {gt("Woke", { $context: "thread status: woke from snooze" })}
+                        {gt({ context: "thread status: woke from snooze" })`Woke`}
                       </span>
                     </button>
                   }
@@ -185,7 +185,7 @@ export function ConversationDockThreadPill({
           {props.action === "unsnooze" ? (
             <button
               type="button"
-              aria-label={gt("Wake thread now")}
+              aria-label={gt`Wake thread now`}
               onClick={props.onAction}
               onPointerDown={props.onActionPointerDown}
               className={actionClassName}
@@ -199,7 +199,7 @@ export function ConversationDockThreadPill({
                   <button
                     type="button"
                     aria-label={
-                      props.action === "unsettle" ? gt("Move to Working") : gt("Move to Settled")
+                      props.action === "unsettle" ? gt`Move to Working` : gt`Move to Settled`
                     }
                     onClick={props.onAction}
                     onPointerDown={props.onActionPointerDown}
@@ -214,7 +214,7 @@ export function ConversationDockThreadPill({
                 )}
               </TooltipTrigger>
               <TooltipPopup side="top">
-                {props.action === "unsettle" ? gt("Move to Working") : gt("Move to Settled")}
+                {props.action === "unsettle" ? gt`Move to Working` : gt`Move to Settled`}
               </TooltipPopup>
             </Tooltip>
           )}
@@ -274,7 +274,7 @@ export function ConversationDockDraftPill(props: {
                   render={
                     <button
                       type="button"
-                      aria-label={gt("Discard draft")}
+                      aria-label={gt`Discard draft`}
                       onClick={props.onDiscard}
                       className="pointer-events-none inline-flex size-6 cursor-pointer items-center justify-center rounded-md bg-transparent p-0 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/sidebar-row:pointer-events-auto group-hover/sidebar-row:opacity-100"
                     >

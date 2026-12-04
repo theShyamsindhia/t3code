@@ -39,7 +39,7 @@ export function SidebarUsagePopover() {
           render={
             <PopoverTrigger
               render={
-                <SidebarMenuButton aria-label={gt("Usage")} size="icon">
+                <SidebarMenuButton aria-label={gt`Usage`} size="icon">
                   <ChartNoAxesColumnIcon />
                 </SidebarMenuButton>
               }
@@ -115,7 +115,7 @@ function UsagePopoverContent({ onClose }: { readonly onClose: () => void }) {
         <Button
           size="icon-sm"
           variant="ghost"
-          aria-label={gt("Refresh limits")}
+          aria-label={gt`Refresh limits`}
           aria-busy={refreshing}
           disabled={refreshing || connected.length === 0}
           onClick={() => void refresh()}
@@ -123,7 +123,7 @@ function UsagePopoverContent({ onClose }: { readonly onClose: () => void }) {
           <RefreshIcon size="sm" refreshing={refreshing} />
         </Button>
         <PopoverClose
-          render={<Button size="icon-sm" variant="ghost" aria-label={gt("Close usage")} />}
+          render={<Button size="icon-sm" variant="ghost" aria-label={gt`Close usage`} />}
         >
           <XIcon />
         </PopoverClose>

@@ -91,9 +91,7 @@ export function InteractionPanel({
           <Select value={selected.id} onValueChange={(value) => setSelectedId(value)}>
             <SelectTrigger
               size="sm"
-              aria-label={gt("Presentation", {
-                $context: "picker for which shared space is shown",
-              })}
+              aria-label={gt({ context: "picker for which shared space is shown" })`Presentation`}
             >
               <SelectValue>{selected.presentation.title}</SelectValue>
             </SelectTrigger>
@@ -153,8 +151,8 @@ export function InteractionEditor({
   );
   const locked = sending;
   const response = formatInteractionReply(presentation, draft);
-  const unsortedLabel = gt("Unsorted", { $context: "group of items not yet placed in a group" });
-  const untitledGroupLabel = gt("Untitled group");
+  const unsortedLabel = gt({ context: "group of items not yet placed in a group" })`Unsorted`;
+  const untitledGroupLabel = gt`Untitled group`;
 
   const latestDraft = useRef(draft);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the draft for the pagehide flush and writes it to localStorage on a debounce timer
@@ -201,12 +199,10 @@ export function InteractionEditor({
       if (await onSubmit(response)) setSent(response);
       else
         setError(
-          gt(
-            "Couldn’t send yet. Your arrangement is still here; try again when the chat is ready.",
-          ),
+          gt`Couldn’t send yet. Your arrangement is still here; try again when the chat is ready.`,
         );
     } catch {
-      setError(gt("Couldn’t send. Your arrangement is still here; try again."));
+      setError(gt`Couldn’t send. Your arrangement is still here; try again.`);
     } finally {
       setSending(false);
     }
@@ -222,8 +218,8 @@ export function InteractionEditor({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={gt("Undo")}
-                title={gt("Undo")}
+                aria-label={gt`Undo`}
+                title={gt`Undo`}
                 disabled={locked}
                 onClick={() => {
                   const previous = undo.at(-1);
@@ -239,7 +235,7 @@ export function InteractionEditor({
             <Menu>
               <MenuTrigger
                 render={
-                  <Button variant="ghost" size="icon-xs" aria-label={gt("Arrangement options")} />
+                  <Button variant="ghost" size="icon-xs" aria-label={gt`Arrangement options`} />
                 }
               >
                 <Ellipsis />
@@ -255,7 +251,7 @@ export function InteractionEditor({
                       ...draft,
                       groups: [
                         ...draft.groups,
-                        { id: `user-group-${index}`, label: gt("New group") },
+                        { id: `user-group-${index}`, label: gt`New group` },
                       ],
                     });
                     setEditingGroupId(`user-group-${index}`);
@@ -299,7 +295,7 @@ export function InteractionEditor({
                     <div className="min-w-0 flex-1">
                       <Input
                         autoFocus
-                        aria-label={gt("Group name: {label}", { label: group.label })}
+                        aria-label={gt`Group name: ${{ label: group.label }}`}
                         value={group.label}
                         maxLength={120}
                         disabled={locked}
@@ -328,8 +324,8 @@ export function InteractionEditor({
                     <Button
                       variant="ghost"
                       size="icon-xs"
-                      aria-label={gt("Rename {label} group", { label: group.label })}
-                      title={gt("Rename group")}
+                      aria-label={gt`Rename ${{ label: group.label }} group`}
+                      title={gt`Rename group`}
                       disabled={locked}
                       onClick={() => setEditingGroupId(group.id)}
                     >
@@ -342,8 +338,8 @@ export function InteractionEditor({
                       variant="ghost"
                       size="icon-xs"
                       disabled={locked}
-                      title={gt("Remove empty group")}
-                      aria-label={gt("Remove {label} group", { label: group.label })}
+                      title={gt`Remove empty group`}
+                      aria-label={gt`Remove ${{ label: group.label }} group`}
                       onClick={() =>
                         edit({
                           ...draft,
@@ -408,7 +404,7 @@ export function InteractionEditor({
                             >
                               <SelectTrigger
                                 size="xs"
-                                aria-label={gt("Move {label}", { label: original.label })}
+                                aria-label={gt`Move ${{ label: original.label }}`}
                               >
                                 <SelectValue>{group.label}</SelectValue>
                               </SelectTrigger>
@@ -425,7 +421,7 @@ export function InteractionEditor({
                           <Button
                             variant="ghost"
                             size="icon-xs"
-                            aria-label={gt("Move {label} up", { label: original.label })}
+                            aria-label={gt`Move ${{ label: original.label }} up`}
                             disabled={locked || index === 0}
                             onClick={() =>
                               edit(
@@ -438,7 +434,7 @@ export function InteractionEditor({
                           <Button
                             variant="ghost"
                             size="icon-xs"
-                            aria-label={gt("Move {label} down", { label: original.label })}
+                            aria-label={gt`Move ${{ label: original.label }} down`}
                             disabled={locked || index === items.length - 1}
                             onClick={() =>
                               edit(
@@ -467,8 +463,8 @@ export function InteractionEditor({
                         {openNotes.has(item.id) && (
                           <div className="mt-2">
                             <Textarea
-                              aria-label={gt("Note for {label}", { label: original.label })}
-                              placeholder={gt("What matters to you?")}
+                              aria-label={gt`Note for ${{ label: original.label }}`}
+                              placeholder={gt`What matters to you?`}
                               value={item.note}
                               maxLength={1000}
                               disabled={locked}
@@ -504,13 +500,13 @@ export function InteractionEditor({
             aria-expanded={showNote}
             onClick={() => setShowNote((current) => !current)}
           >
-            {showNote ? gt("Hide note") : draft.note ? gt("Edit note") : gt("Add a note")}
+            {showNote ? gt`Hide note` : draft.note ? gt`Edit note` : gt`Add a note`}
           </InlineButton>
           {showNote && (
             <div className="mt-2">
               <Textarea
-                aria-label={gt("Note about your arrangement")}
-                placeholder={gt("Anything else the agent should understand?")}
+                aria-label={gt`Note about your arrangement`}
+                placeholder={gt`Anything else the agent should understand?`}
                 value={draft.note}
                 maxLength={2000}
                 disabled={locked}
@@ -524,9 +520,9 @@ export function InteractionEditor({
         <p className="text-xs text-muted-foreground" role="status">
           {error ??
             (sent === response
-              ? gt("Sent to this chat.")
+              ? gt`Sent to this chat.`
               : saveError
-                ? gt("Draft could not be saved on this device.")
+                ? gt`Draft could not be saved on this device.`
                 : "")}
         </p>
         <Button
@@ -536,10 +532,10 @@ export function InteractionEditor({
           onClick={() => void submit()}
         >
           {sending
-            ? gt("Sending…")
+            ? gt`Sending…`
             : sent === response
-              ? gt("Sent", { $context: "status, the arrangement was sent" })
-              : gt("Send arrangement")}
+              ? gt({ context: "status, the arrangement was sent" })`Sent`
+              : gt`Send arrangement`}
         </Button>
       </div>
     </div>

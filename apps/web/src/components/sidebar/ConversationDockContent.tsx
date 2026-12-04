@@ -18,7 +18,7 @@ export function ConversationDockViews({
 }) {
   const gt = useGT();
   return (
-    <div data-conversation-dock-views="" role="group" aria-label={gt("Conversation view")}>
+    <div data-conversation-dock-views="" role="group" aria-label={gt`Conversation view`}>
       <button type="button" aria-pressed={value === "working"} onClick={() => onChange("working")}>
         <T context="sidebar section">Working</T>
       </button>
@@ -27,7 +27,7 @@ export function ConversationDockViews({
       </button>
       {snoozedCount > 0 ? (
         <SidebarHeaderIconButton
-          label={gt("Snoozed chats ({count})", { count: snoozedCount })}
+          label={gt`Snoozed chats (${{ count: snoozedCount }})`}
           aria-pressed={value === "snoozed"}
           onClick={() => onChange(value === "snoozed" ? "working" : "snoozed")}
         >
@@ -80,7 +80,7 @@ export function ConversationDockContent({
           data-conversation-dock-scroll=""
           tabIndex={0}
           role="region"
-          aria-label={gt("Chat strip")}
+          aria-label={gt`Chat strip`}
           onScroll={(event) => {
             const node = event.currentTarget;
             positions.current.set(viewKey, node.scrollLeft);

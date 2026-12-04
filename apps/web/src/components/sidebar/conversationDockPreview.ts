@@ -30,15 +30,15 @@ function activityText(item: OrchestrationV2TurnItem, resolve: MessageResolver): 
       return (
         item.title ||
         (item.status === "completed"
-          ? resolve(msg("Ran {command}", { command: item.input }))
-          : resolve(msg("Running {command}", { command: item.input })))
+          ? resolve(msg`Ran ${{ command: item.input }}`)
+          : resolve(msg`Running ${{ command: item.input }}`))
       );
     case "file_change":
       return (
         item.title ||
         (item.status === "completed"
-          ? resolve(msg("Changed {fileName}", { fileName: item.fileName }))
-          : resolve(msg("Editing {fileName}", { fileName: item.fileName })))
+          ? resolve(msg`Changed ${{ fileName: item.fileName }}`)
+          : resolve(msg`Editing ${{ fileName: item.fileName }}`))
       );
     case "dynamic_tool":
       return item.title || item.toolName || resolve(msg("Using a tool"));
@@ -46,14 +46,14 @@ function activityText(item: OrchestrationV2TurnItem, resolve: MessageResolver): 
       return (
         item.title ||
         (item.pattern
-          ? resolve(msg("Searching files for {pattern}", { pattern: item.pattern }))
+          ? resolve(msg`Searching files for ${{ pattern: item.pattern }}`)
           : resolve(msg("Searching files")))
       );
     case "web_search":
       return (
         item.title ||
         (item.patterns?.length
-          ? resolve(msg("Searching the web for {patterns}", { patterns: item.patterns.join(", ") }))
+          ? resolve(msg`Searching the web for ${{ patterns: item.patterns.join(", ") }}`)
           : resolve(msg("Searching the web")))
       );
     case "subagent":
@@ -109,7 +109,7 @@ export function conversationDockPreview(
   const status = shell.activityRunStatus ?? shell.status;
   if (status === "failed") {
     return {
-      label: resolve(msg("Failed", { $context: "thread status" })),
+      label: resolve(msg({ context: "thread status" })`Failed`),
       text: dockPreviewText(
         shell.lastError || resolve(msg("Open this chat to see what went wrong.")),
       ),
@@ -119,7 +119,7 @@ export function conversationDockPreview(
   if (working) {
     const text = items.map((item) => activityText(item, resolve)).find((text) => text.trim());
     return {
-      label: resolve(msg("Working", { $context: "thread status" })),
+      label: resolve(msg({ context: "thread status" })`Working`),
       text: dockPreviewText(
         text ||
           (projection
@@ -146,10 +146,10 @@ export function conversationDockPreview(
   return {
     label:
       status === "interrupted" || status === "cancelled"
-        ? resolve(msg("Stopped", { $context: "thread status" }))
+        ? resolve(msg({ context: "thread status" })`Stopped`)
         : status === "queued"
-          ? resolve(msg("Queued", { $context: "thread status" }))
-          : resolve(msg("Last reply", { $context: "label above the latest agent reply" })),
+          ? resolve(msg({ context: "thread status" })`Queued`)
+          : resolve(msg({ context: "label above the latest agent reply" })`Last reply`),
     text:
       reply?.type === "assistant_message"
         ? dockPreviewText(reply.text)
