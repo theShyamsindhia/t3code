@@ -10,7 +10,10 @@ import * as Schema from "effect/Schema";
 const require = NodeModule.createRequire(import.meta.url);
 const encodeUnknownJson = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 const PLAYWRIGHT_PACKAGE_SPECIFIER = "playwright-core/package.json";
-const PLAYWRIGHT_SOURCE_MARKER = "source3 = ";
+// The bundler renames this module's variable between releases (source3, source5), so the
+// extractor reads the name from the declaration that follows the module header.
+const PLAYWRIGHT_SOURCE_MARKER =
+  "// packages/playwright-core/src/generated/injectedScriptSource.ts\nvar ";
 const PLAYWRIGHT_SOURCE_TERMINATOR = ";\n  }\n});";
 const PLAYWRIGHT_SOURCE_MINIMUM_LENGTH = 100_000;
 const PLAYWRIGHT_SOURCE_EVALUATION_TIMEOUT_MS = 1_000;
@@ -123,14 +126,18 @@ export type PlaywrightInjectedRuntimeError = typeof PlaywrightInjectedRuntimeErr
 export const extractPlaywrightInjectedRuntimeSource = Effect.fn(
   "PlaywrightInjectedRuntime.extractSource",
 )(function* (coreBundle: string, bundlePath: string) {
-  const start = coreBundle.indexOf(PLAYWRIGHT_SOURCE_MARKER);
-  if (start < 0) {
+  const moduleStart = coreBundle.indexOf(PLAYWRIGHT_SOURCE_MARKER);
+  const nameStart = moduleStart + PLAYWRIGHT_SOURCE_MARKER.length;
+  const nameEnd = moduleStart < 0 ? -1 : coreBundle.indexOf(";", nameStart);
+  const assignment = nameEnd < 0 ? null : `${coreBundle.slice(nameStart, nameEnd)} = `;
+  const start = assignment === null ? -1 : coreBundle.indexOf(assignment, nameEnd);
+  if (assignment === null || start < 0) {
     return yield* new PlaywrightSourceMarkerNotFoundError({
       bundlePath,
       marker: PLAYWRIGHT_SOURCE_MARKER,
     });
   }
-  const literalStart = start + PLAYWRIGHT_SOURCE_MARKER.length;
+  const literalStart = start + assignment.length;
   const literalEnd = coreBundle.indexOf(PLAYWRIGHT_SOURCE_TERMINATOR, literalStart);
   if (literalEnd < 0) {
     return yield* new PlaywrightSourceTerminatorNotFoundError({

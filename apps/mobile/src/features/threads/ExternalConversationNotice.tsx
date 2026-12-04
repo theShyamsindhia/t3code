@@ -7,6 +7,7 @@ import {
 } from "@t3tools/contracts";
 import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
 import { useNavigation, StackActions } from "@react-navigation/native";
+import { T, useGT, Var } from "gt-react-native";
 import { useRef, useState } from "react";
 import { Alert, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -24,6 +25,7 @@ export function ExternalConversationNotice(props: {
   projectId: ProjectId;
   threadId: ThreadId;
 }) {
+  const gt = useGT();
   const importSession = useAtomCommand(importExternalSession, { reportFailure: false });
   const navigation = useNavigation();
   const inFlight = useRef(false);
@@ -45,7 +47,9 @@ export function ExternalConversationNotice(props: {
       });
       if (result._tag !== "Success" || result.value.threadId === undefined) {
         setError(
-          "Could not take over this conversation. Your original session is unchanged. Try again.",
+          gt(
+            "Could not take over this conversation. Your original session is unchanged. Try again.",
+          ),
         );
         return;
       }
@@ -63,10 +67,14 @@ export function ExternalConversationNotice(props: {
   return (
     <View className="gap-2 rounded-[20px] border border-border-subtle bg-card-alt p-4">
       <Text className="text-sm text-foreground-secondary">
-        Conversation from {source}. History refreshes every minute.
+        <T>
+          Conversation from <Var>{source}</Var>. History refreshes every minute.
+        </T>
       </Text>
       <Text className="text-sm text-foreground-secondary">
-        Stop work in {source} before sending messages from T3.
+        <T>
+          Stop work in <Var>{source}</Var> before sending messages from T3.
+        </T>
       </Text>
       {error !== null && (
         <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
@@ -77,14 +85,17 @@ export function ExternalConversationNotice(props: {
         <Button
           tone="primary"
           disabled={busy}
-          label={busy ? "Loading conversation…" : "Continue in T3"}
+          label={busy ? gt("Loading conversation…") : gt("Continue in T3")}
           onPress={() =>
             Alert.alert(
-              "Continue in T3?",
-              `Stop work in ${source} first. T3 will resume this session when you send your next message.`,
+              gt("Continue in T3?"),
+              gt(
+                "Stop work in {source} first. T3 will resume this session when you send your next message.",
+                { source },
+              ),
               [
-                { text: "Cancel", style: "cancel" },
-                { text: "I've stopped it", onPress: () => void takeOver() },
+                { text: gt("Cancel"), style: "cancel" },
+                { text: gt("I've stopped it"), onPress: () => void takeOver() },
               ],
             )
           }

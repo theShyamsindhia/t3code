@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
 import { useNavigate } from "@tanstack/react-router";
+import { T, useGT } from "gt-react";
 import { ChartNoAxesColumnIcon, XIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -17,6 +18,7 @@ import { UsageLimitsPooled } from "../usage/UsageLimitsPooled";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
 
 export function SidebarUsagePopover() {
+  const gt = useGT();
   const [open, setOpen] = useState(false);
   const { setOpen: setSidebarOpen } = useSidebar();
 
@@ -37,14 +39,16 @@ export function SidebarUsagePopover() {
           render={
             <PopoverTrigger
               render={
-                <SidebarMenuButton aria-label="Usage" size="icon">
+                <SidebarMenuButton aria-label={gt("Usage")} size="icon">
                   <ChartNoAxesColumnIcon />
                 </SidebarMenuButton>
               }
             />
           }
         />
-        <TooltipPopup side="top">Usage</TooltipPopup>
+        <TooltipPopup side="top">
+          <T>Usage</T>
+        </TooltipPopup>
       </Tooltip>
       <PopoverPopup width="lg" side="top" align="end" sideOffset={12}>
         {open ? <UsagePopoverContent onClose={() => setOpen(false)} /> : null}
@@ -54,6 +58,7 @@ export function SidebarUsagePopover() {
 }
 
 function UsagePopoverContent({ onClose }: { readonly onClose: () => void }) {
+  const gt = useGT();
   const navigate = useNavigate();
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
@@ -100,25 +105,33 @@ function UsagePopoverContent({ onClose }: { readonly onClose: () => void }) {
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-2">
         <div className="flex flex-1 flex-col gap-1">
-          <PopoverTitle>Usage</PopoverTitle>
-          <span className="text-xs text-muted-foreground">All environments</span>
+          <PopoverTitle>
+            <T>Usage</T>
+          </PopoverTitle>
+          <span className="text-xs text-muted-foreground">
+            <T>All environments</T>
+          </span>
         </div>
         <Button
           size="icon-sm"
           variant="ghost"
-          aria-label="Refresh limits"
+          aria-label={gt("Refresh limits")}
           aria-busy={refreshing}
           disabled={refreshing || connected.length === 0}
           onClick={() => void refresh()}
         >
           <RefreshIcon size="sm" refreshing={refreshing} />
         </Button>
-        <PopoverClose render={<Button size="icon-sm" variant="ghost" aria-label="Close usage" />}>
+        <PopoverClose
+          render={<Button size="icon-sm" variant="ghost" aria-label={gt("Close usage")} />}
+        >
           <XIcon />
         </PopoverClose>
       </div>
       {presentations.size === 0 ? (
-        <p className="text-sm text-muted-foreground">Connect an environment to see limits.</p>
+        <p className="text-sm text-muted-foreground">
+          <T>Connect an environment to see limits.</T>
+        </p>
       ) : (
         <UsageLimitsPooled compact presentations={presentations} now={now} />
       )}
@@ -136,7 +149,7 @@ function UsagePopoverContent({ onClose }: { readonly onClose: () => void }) {
             void navigate({ to: "/usage" });
           }}
         >
-          Cost & token details
+          <T>Cost & token details</T>
         </Button>
       </div>
     </div>

@@ -9,6 +9,8 @@ import {
 describe("desktop paste as text", () => {
   it.each([false, true])("pastes with a mounted composer: %s", (hasComposer) => {
     const target = new EventTarget();
+    // Nothing is focused, so the event starts at the composer target.
+    vi.stubGlobal("document", { activeElement: null });
     let menuAction: ((action: string) => void) | undefined;
     const order: string[] = [];
     const bridge = {
@@ -32,6 +34,7 @@ describe("desktop paste as text", () => {
     uninstall?.();
     menuAction?.("paste-as-text");
     expect(bridge.pasteAsText).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
   });
 });
 

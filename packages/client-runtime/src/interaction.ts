@@ -131,6 +131,7 @@ export function formatInteractionReply(
   draft: InteractionDraft,
 ): string {
   const labels = new Map(presentation.items.map((item) => [item.id, item.label]));
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- the reply is sent to the agent, which reads English
   const sections = [...draft.groups, { id: null, label: "Unsorted" }].map((group) => {
     const items = draft.items.filter((item) => item.groupId === group.id);
     return `${group.label.trim() || "Untitled group"}:\n${items.length ? items.map((item, index) => `${index + 1}. ${labels.get(item.id)} [${item.id}]${item.note.trim() ? `\n   My note: ${item.note.trim()}` : ""}`).join("\n") : "(empty)"}`;

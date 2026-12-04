@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { ChatWidgetPresentation } from "@t3tools/contracts";
 import { Ellipsis } from "lucide-react";
@@ -40,6 +41,7 @@ export function ChatWidget({
   theme: "light" | "dark";
   onSubmit?: ((text: string) => Promise<boolean>) | undefined;
 }) {
+  const gt = useGT();
   const [reply, setReply] = useState(() => savedReply(storageKey));
   const { open } = reply;
   const [editing, setEditing] = useState(false);
@@ -99,26 +101,26 @@ export function ChatWidget({
         <div className="flex shrink-0 items-center gap-3 text-xs">
           {!open && (
             <InlineButton onClick={() => setReply((current) => ({ ...current, open: true }))}>
-              Open widget
+              <T>Open widget</T>
             </InlineButton>
           )}
           <Menu>
             <MenuTrigger
-              render={<Button size="icon-xs" variant="ghost" aria-label="Widget options" />}
+              render={<Button size="icon-xs" variant="ghost" aria-label={gt("Widget options")} />}
             >
               <Ellipsis />
             </MenuTrigger>
             <MenuPopup align="end">
               <MenuItem onClick={() => setShowDescription((current) => !current)}>
-                {showDescription ? "Hide instructions" : "Instructions"}
+                {showDescription ? gt("Hide instructions") : gt("Instructions")}
               </MenuItem>
               {open && (
                 <>
                   <MenuItem onClick={() => setRevision((current) => current + 1)}>
-                    Restart widget
+                    <T>Restart widget</T>
                   </MenuItem>
                   <MenuItem onClick={() => setReply((current) => ({ ...current, open: false }))}>
-                    Close widget
+                    <T>Close widget</T>
                   </MenuItem>
                 </>
               )}
@@ -144,7 +146,7 @@ export function ChatWidget({
             <div>
               <Textarea
                 autoFocus
-                aria-label="Your reply"
+                aria-label={gt("Your reply")}
                 value={reply.text}
                 maxLength={WIDGET_REPLY_LIMIT}
                 rows={2}
@@ -159,10 +161,10 @@ export function ChatWidget({
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div className="flex items-center gap-3 text-xs">
               <InlineButton tone="muted" onClick={() => setEditing((current) => !current)}>
-                {editing ? "Done editing" : "Edit reply"}
+                {editing ? gt("Done editing") : gt("Edit reply")}
               </InlineButton>
               <span role="status" className="text-muted-foreground">
-                {reply.sent ? "Sent to this chat." : ""}
+                {reply.sent ? gt("Sent to this chat.") : ""}
               </span>
             </div>
             {!reply.sent && (
@@ -189,13 +191,13 @@ export function ChatWidget({
                   }
                 }}
               >
-                {sending ? "Sending…" : "Send reply"}
+                {sending ? gt("Sending…") : gt("Send reply")}
               </Button>
             )}
           </div>
           {error && (
             <p role="alert" className="text-xs text-muted-foreground">
-              Couldn’t send yet. Your reply is still here.
+              <T>Couldn’t send yet. Your reply is still here.</T>
             </p>
           )}
         </div>

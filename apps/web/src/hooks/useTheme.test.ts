@@ -4,8 +4,13 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 // needs React and the real desktop bridge. These tests stub both, so keep that graph out.
 vi.mock("../state/server", async () => {
   const { Atom } = await import("effect/reactivity");
-  return { primaryServerEnvironmentThemesAtom: Atom.make([]) };
+  return {
+    primaryServerEnvironmentThemesAtom: Atom.make([]),
+    themeServerEnvironmentThemesAtom: Atom.make([]),
+  };
 });
+// Theme backgrounds load assets through the connection runtime; these tests never set one.
+vi.mock("../themeBackground", () => ({ applyThemeBackground: () => undefined }));
 vi.mock("../rpc/atomRegistry", async () => {
   const { AtomRegistry } = await import("effect/reactivity");
   return { appAtomRegistry: AtomRegistry.make(), subscribeAtomChanges: () => () => undefined };
@@ -135,7 +140,8 @@ describe("theme failure handling", () => {
     let readSnapshot: (() => unknown) | undefined;
     let subscribeToTheme: ((listener: () => void) => () => void) | undefined;
     let storageHandler: ((event: StorageEvent) => void) | undefined;
-    vi.doMock("react", () => ({
+    vi.doMock("react", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("react")>()),
       useCallback: <A>(callback: A) => callback,
       useEffect: () => undefined,
       useSyncExternalStore: (
@@ -225,7 +231,8 @@ describe("native glass theme", () => {
       localStorage: storage,
       desktopBridge: { setTheme, supportsVibrancy: true, supportsLiquidGlass: true },
     });
-    vi.doMock("react", () => ({
+    vi.doMock("react", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("react")>()),
       useCallback: <A>(callback: A) => callback,
       useEffect: () => undefined,
       useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),

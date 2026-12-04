@@ -5,6 +5,9 @@ import type {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import { msg } from "gt-react";
+
+import { m, type MessageResolver } from "../../i18n/messages";
 
 export function dockPreviewText(text: string): string {
   const plain = text
@@ -19,27 +22,42 @@ export function dockPreviewText(text: string): string {
   return plain.length > 240 ? `${plain.slice(0, 239).trimEnd()}…` : plain;
 }
 
-function activityText(item: OrchestrationV2TurnItem): string {
+function activityText(item: OrchestrationV2TurnItem, resolve: MessageResolver): string {
   switch (item.type) {
     case "assistant_message":
       return item.text;
     case "command_execution":
-      return item.title || `${item.status === "completed" ? "Ran" : "Running"} ${item.input}`;
+      return (
+        item.title ||
+        (item.status === "completed"
+          ? resolve(msg("Ran {command}", { command: item.input }))
+          : resolve(msg("Running {command}", { command: item.input })))
+      );
     case "file_change":
       return (
-        item.title || `${item.status === "completed" ? "Changed" : "Editing"} ${item.fileName}`
+        item.title ||
+        (item.status === "completed"
+          ? resolve(msg("Changed {fileName}", { fileName: item.fileName }))
+          : resolve(msg("Editing {fileName}", { fileName: item.fileName })))
       );
     case "dynamic_tool":
-      return item.title || item.toolName || "Using a tool";
+      return item.title || item.toolName || resolve(msg("Using a tool"));
     case "file_search":
-      return item.title || `Searching files${item.pattern ? ` for ${item.pattern}` : ""}`;
+      return (
+        item.title ||
+        (item.pattern
+          ? resolve(msg("Searching files for {pattern}", { pattern: item.pattern }))
+          : resolve(msg("Searching files")))
+      );
     case "web_search":
       return (
         item.title ||
-        `Searching the web${item.patterns?.length ? ` for ${item.patterns.join(", ")}` : ""}`
+        (item.patterns?.length
+          ? resolve(msg("Searching the web for {patterns}", { patterns: item.patterns.join(", ") }))
+          : resolve(msg("Searching the web")))
       );
     case "subagent":
-      return item.progress || item.title || "Working with an agent";
+      return item.progress || item.title || resolve(msg("Working with an agent"));
     case "proposed_plan":
       return item.markdown;
     default:
@@ -60,6 +78,7 @@ export function conversationDockPreview(
     | "pendingBackgroundTasks"
   >,
   projection: Pick<OrchestrationV2ThreadProjection, "visibleTurnItems"> | null,
+  resolve: MessageResolver = m,
 ): { label: string; text: string } {
   const runId = shell.activeRunId ?? shell.latestRunId;
   const items = (projection?.visibleTurnItems ?? [])
@@ -80,36 +99,44 @@ export function conversationDockPreview(
           ? item.prompt
           : undefined;
     return {
-      label: request.kind === "user_input" ? "Needs your input" : "Needs approval",
-      text: dockPreviewText(text || "Open this chat to respond."),
+      label:
+        request.kind === "user_input"
+          ? resolve(msg("Needs your input"))
+          : resolve(msg("Needs approval")),
+      text: dockPreviewText(text || resolve(msg("Open this chat to respond."))),
     };
   }
   const status = shell.activityRunStatus ?? shell.status;
   if (status === "failed") {
     return {
-      label: "Failed",
-      text: dockPreviewText(shell.lastError || "Open this chat to see what went wrong."),
+      label: resolve(msg("Failed", { $context: "thread status" })),
+      text: dockPreviewText(
+        shell.lastError || resolve(msg("Open this chat to see what went wrong.")),
+      ),
     };
   }
   const working = ["preparing", "starting", "running", "waiting"].includes(status);
   if (working) {
-    const text = items.map(activityText).find((text) => text.trim());
+    const text = items.map((item) => activityText(item, resolve)).find((text) => text.trim());
     return {
-      label: "Working",
+      label: resolve(msg("Working", { $context: "thread status" })),
       text: dockPreviewText(
-        text || (projection ? "Waiting for the next update…" : "Loading latest activity…"),
+        text ||
+          (projection
+            ? resolve(msg("Waiting for the next update…"))
+            : resolve(msg("Loading latest activity…"))),
       ),
     };
   }
   if (status === "completed" && backgroundWorkHoldsCompletion(shell.pendingBackgroundTasks ?? [])) {
     const tasks = shell.pendingBackgroundTasks?.filter((task) => task.kind !== "command");
     return {
-      label: "Waiting on background work",
+      label: resolve(msg("Waiting on background work")),
       text: dockPreviewText(
         tasks
           ?.map((task) => task.description)
           .filter(Boolean)
-          .join(" · ") || "The agent will continue when background work finishes.",
+          .join(" · ") || resolve(msg("The agent will continue when background work finishes.")),
       ),
     };
   }
@@ -119,15 +146,15 @@ export function conversationDockPreview(
   return {
     label:
       status === "interrupted" || status === "cancelled"
-        ? "Stopped"
+        ? resolve(msg("Stopped", { $context: "thread status" }))
         : status === "queued"
-          ? "Queued"
-          : "Last reply",
+          ? resolve(msg("Queued", { $context: "thread status" }))
+          : resolve(msg("Last reply", { $context: "label above the latest agent reply" })),
     text:
       reply?.type === "assistant_message"
         ? dockPreviewText(reply.text)
         : projection
-          ? "No reply in this turn yet."
-          : "Loading last reply…",
+          ? resolve(msg("No reply in this turn yet."))
+          : resolve(msg("Loading last reply…")),
   };
 }

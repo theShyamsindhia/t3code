@@ -1,4 +1,5 @@
 import type { OrchestrationV2ProviderRetry } from "@t3tools/contracts";
+import { T, Var } from "gt-react";
 
 export function ProviderConnectionErrorDetails({
   description,
@@ -14,13 +15,19 @@ export function ProviderConnectionErrorDetails({
       <p>{description}</p>
       <details>
         <summary className="cursor-pointer text-xs underline-offset-4 hover:underline">
-          Technical details
+          <T>Technical details</T>
         </summary>
         <p className="mt-1 whitespace-pre-wrap break-words text-xs">{message}</p>
         {retry ? (
           <p className="mt-1 text-xs">
-            Retries: {retry.attempt}
-            {retry.maxAttempts === null ? "" : `/${retry.maxAttempts}`}
+            <T>
+              Retries:{" "}
+              <Var>
+                {retry.maxAttempts === null
+                  ? retry.attempt
+                  : `${retry.attempt}/${retry.maxAttempts}`}
+              </Var>
+            </T>
           </p>
         ) : null}
       </details>

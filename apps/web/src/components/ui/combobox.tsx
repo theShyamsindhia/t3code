@@ -118,7 +118,9 @@ function ComboboxSearchInput({
 }) {
   const boxed = variant === "boxed";
   return (
-    <div className={cn("min-w-0 shrink-0 px-3", boxed ? "pt-3 pb-1.5" : "pt-2.5")}>
+    <label
+      className={cn("block min-w-0 shrink-0 cursor-text px-3", boxed ? "pt-3 pb-1.5" : "pt-2.5")}
+    >
       <div
         className={cn(
           "relative -translate-y-px pb-1.5 transition-colors",
@@ -142,7 +144,7 @@ function ComboboxSearchInput({
           unstyled
         />
       </div>
-    </div>
+    </label>
   );
 }
 

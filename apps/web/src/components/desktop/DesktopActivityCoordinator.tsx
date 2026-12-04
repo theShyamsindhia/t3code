@@ -2,9 +2,11 @@ import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import type { DesktopActivitySnapshot } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
+import { msg } from "gt-react";
 import { useEffect } from "react";
 
 import { buildDesktopActivitySnapshot } from "../../desktopActivity";
+import { m } from "../../i18n/messages";
 import { environmentPresentations, environmentSummaries } from "../../state/presentation";
 import { environmentShell } from "../../state/shell";
 
@@ -16,7 +18,7 @@ const activityAtom = Atom.make((get) =>
         environmentId,
         label:
           get(environmentPresentations.presentationAtom(environmentId))?.entry.target.label ??
-          "Environment",
+          m(msg("Environment")),
         shell: get(environmentShell.stateValueAtom(environmentId)),
       })),
     ),

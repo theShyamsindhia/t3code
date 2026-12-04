@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { PaintbrushIcon } from "lucide-react";
 import { chatWidgetPresentation } from "@t3tools/client-runtime/interaction";
 import { isCompleteTurnItemRow } from "@t3tools/client-runtime/state/threads";
@@ -16,6 +17,8 @@ export function CanvasPanel({
   theme: "light" | "dark";
   onSubmit?: ((text: string) => Promise<boolean>) | undefined;
 }) {
+  const gt = useGT();
+  const canvasLabel = gt("Canvas", { $context: "panel where the agent shows interactive widgets" });
   // Widgets are completed tool calls, which the quiet items keep whole.
   const rows = useQuietThreadVisibleTurnItems(threadDetailRef);
   const widgets = rows.flatMap((row) => {
@@ -24,18 +27,18 @@ export function CanvasPanel({
     return widget ? [{ id: `${row.sourceThreadId}:${row.sourceItemId}`, widget }] : [];
   });
   return (
-    <div className="flex min-h-0 flex-1 flex-col" aria-label="Canvas">
+    <div className="flex min-h-0 flex-1 flex-col" aria-label={canvasLabel}>
       <header className="shrink-0 border-b border-border/60 px-4 py-3">
-        <h2 className="text-sm font-medium">Canvas</h2>
+        <h2 className="text-sm font-medium">{canvasLabel}</h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          A place for the agent to show an idea you can explore.
+          <T>A place for the agent to show an idea you can explore.</T>
         </p>
       </header>
       {widgets.length === 0 ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-8 text-center">
           <PaintbrushIcon className="mb-3 size-5 text-muted-foreground" aria-hidden />
           <p className="text-sm text-muted-foreground">
-            The canvas is empty. Ask the agent to make something interactive here.
+            <T>The canvas is empty. Ask the agent to make something interactive here.</T>
           </p>
         </div>
       ) : (

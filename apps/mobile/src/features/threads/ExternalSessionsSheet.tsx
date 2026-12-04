@@ -5,6 +5,7 @@ import {
   WS_METHODS,
 } from "@t3tools/contracts";
 import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
+import { T, useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -28,6 +29,7 @@ type Scan = {
 export function useExternalSessionsSheet(
   environments: readonly { environmentId: EnvironmentId; label: string }[],
 ) {
+  const gt = useGT();
   const manage = useAtomCommand(externalSessions, { reportFailure: false });
   const [visible, setVisible] = useState(false);
   const [scans, setScans] = useState<Scan[]>([]);
@@ -47,7 +49,7 @@ export function useExternalSessionsSheet(
           label: environment.label,
           candidates,
           selected: candidates.filter((c) => c.tracked).map((c) => c.threadId),
-          error: result._tag === "Success" ? null : "Could not scan. Reopen Sync to try again.",
+          error: result._tag === "Success" ? null : gt("Could not scan. Reopen Sync to try again."),
         };
       }),
     );
@@ -73,7 +75,7 @@ export function useExternalSessionsSheet(
         setScans((items) =>
           items.map((item) =>
             item.environmentId === scan.environmentId
-              ? { ...item, error: "Could not save. Reopen Sync to try again." }
+              ? { ...item, error: gt("Could not save. Reopen Sync to try again.") }
               : item,
           ),
         );
@@ -95,16 +97,24 @@ export function useExternalSessionsSheet(
       <View className="flex-1 items-center justify-center bg-backdrop px-6">
         <View className="max-h-[80%] w-full max-w-md gap-4 rounded-3xl bg-screen p-6">
           <Text accessibilityRole="header" className="text-xl font-t3-semibold">
-            Sync conversations
+            <T>Sync conversations</T>
           </Text>
           <Text className="text-sm text-foreground-secondary">
-            Choose which Codex and Claude Code chats to show in T3. Only selected chats refresh
-            automatically. Uncheck a chat to archive its preview.
+            <T>
+              Choose which Codex and Claude Code chats to show in T3. Only selected chats refresh
+              automatically. Uncheck a chat to archive its preview.
+            </T>
           </Text>
           <ScrollView className="grow-0" contentContainerStyle={{ gap: 12 }}>
-            {busy && scans.length === 0 ? <Text>Looking for conversations…</Text> : null}
+            {busy && scans.length === 0 ? (
+              <Text>
+                <T>Looking for conversations…</T>
+              </Text>
+            ) : null}
             {!busy && scans.length === 0 ? (
-              <Text>Connect an environment to find conversations.</Text>
+              <Text>
+                <T>Connect an environment to find conversations.</T>
+              </Text>
             ) : null}
             {scans.map((scan) => (
               <View key={scan.environmentId} className="gap-2">
@@ -115,7 +125,9 @@ export function useExternalSessionsSheet(
                   </Text>
                 ) : null}
                 {!scan.error && scan.candidates.length === 0 ? (
-                  <Text>No recent external conversations found.</Text>
+                  <Text>
+                    <T>No recent external conversations found.</T>
+                  </Text>
                 ) : null}
                 {scan.candidates.map((candidate) => (
                   <Pressable
@@ -157,10 +169,12 @@ export function useExternalSessionsSheet(
             ))}
           </ScrollView>
           <View className="flex-row justify-end gap-3">
-            <Button label="Cancel" disabled={busy && scans.length > 0} onPress={close} />
+            <Button label={gt("Cancel")} disabled={busy && scans.length > 0} onPress={close} />
             <Button
               tone="primary"
-              label={busy && scans.length > 0 ? "Saving…" : `Track selected (${count})`}
+              label={
+                busy && scans.length > 0 ? gt("Saving…") : gt("Track selected ({count})", { count })
+              }
               disabled={busy || !scans.some((scan) => !scan.error)}
               onPress={() => void save()}
             />

@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { AlarmClockIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
@@ -15,17 +16,18 @@ export function ConversationDockViews({
   settledCount: number;
   snoozedCount: number;
 }) {
+  const gt = useGT();
   return (
-    <div data-conversation-dock-views="" role="group" aria-label="Conversation view">
+    <div data-conversation-dock-views="" role="group" aria-label={gt("Conversation view")}>
       <button type="button" aria-pressed={value === "working"} onClick={() => onChange("working")}>
-        Working
+        <T context="sidebar section">Working</T>
       </button>
       <button type="button" aria-pressed={value === "settled"} onClick={() => onChange("settled")}>
-        Settled <span>{settledCount}</span>
+        <T context="sidebar section">Settled</T> <span>{settledCount}</span>
       </button>
       {snoozedCount > 0 ? (
         <SidebarHeaderIconButton
-          label={`Snoozed chats (${snoozedCount})`}
+          label={gt("Snoozed chats ({count})", { count: snoozedCount })}
           aria-pressed={value === "snoozed"}
           onClick={() => onChange(value === "snoozed" ? "working" : "snoozed")}
         >
@@ -47,6 +49,7 @@ export function ConversationDockContent({
   viewKey?: string;
   onReachEnd?: (() => void) | undefined;
 }) {
+  const gt = useGT();
   const scrollRef = useRef<HTMLDivElement>(null);
   const positions = useRef(new Map<string, number>());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- restores the strip scroller's DOM scroll position for each view
@@ -77,7 +80,7 @@ export function ConversationDockContent({
           data-conversation-dock-scroll=""
           tabIndex={0}
           role="region"
-          aria-label="Chat strip"
+          aria-label={gt("Chat strip")}
           onScroll={(event) => {
             const node = event.currentTarget;
             positions.current.set(viewKey, node.scrollLeft);

@@ -6,6 +6,7 @@ import {
   Undo2Icon,
   XIcon,
 } from "lucide-react";
+import { T, useGT } from "gt-react";
 import type {
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
@@ -67,6 +68,7 @@ export function ConversationDockThreadPill({
   attachRow,
   ...props
 }: ConversationDockThreadPillProps) {
+  const gt = useGT();
   const actionClassName = cn(
     pillActionClassName,
     props.isWoke && "group-any-hover/sidebar-row:static",
@@ -134,7 +136,7 @@ export function ConversationDockThreadPill({
         ) : null}
         {props.regeneratingTitle ? (
           <span role="status" className="sr-only">
-            Regenerating title
+            <T>Regenerating title</T>
           </span>
         ) : null}
         {props.isDragging ? (
@@ -162,23 +164,27 @@ export function ConversationDockThreadPill({
                     render={
                       <button
                         type="button"
-                        aria-label="Dismiss Woke notification"
+                        aria-label={gt("Dismiss Woke notification")}
                         onClick={props.onAcknowledgeWoke}
                         className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs font-medium text-warning-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                       >
                         <AlarmClockIcon aria-hidden className="size-3" />
-                        <span role="status">Woke</span>
+                        <span role="status">
+                          {gt("Woke", { $context: "thread status: woke from snooze" })}
+                        </span>
                       </button>
                     }
                   />
-                  <TooltipPopup side="top">Dismiss Woke notification</TooltipPopup>
+                  <TooltipPopup side="top">
+                    <T>Dismiss Woke notification</T>
+                  </TooltipPopup>
                 </Tooltip>
               ) : null}
             </span>
             {props.action === "unsnooze" ? (
               <button
                 type="button"
-                aria-label="Wake thread now"
+                aria-label={gt("Wake thread now")}
                 onClick={props.onAction}
                 onPointerDown={props.onActionPointerDown}
                 className={actionClassName}
@@ -192,7 +198,7 @@ export function ConversationDockThreadPill({
                     <button
                       type="button"
                       aria-label={
-                        props.action === "unsettle" ? "Move to Working" : "Move to Settled"
+                        props.action === "unsettle" ? gt("Move to Working") : gt("Move to Settled")
                       }
                       onClick={props.onAction}
                       onPointerDown={props.onActionPointerDown}
@@ -207,7 +213,7 @@ export function ConversationDockThreadPill({
                   )}
                 </TooltipTrigger>
                 <TooltipPopup side="top">
-                  {props.action === "unsettle" ? "Move to Working" : "Move to Settled"}
+                  {props.action === "unsettle" ? gt("Move to Working") : gt("Move to Settled")}
                 </TooltipPopup>
               </Tooltip>
             )}
@@ -234,6 +240,7 @@ export function ConversationDockDraftPill(props: {
   readonly onContextMenu: (event: ReactMouseEvent) => void;
   readonly onDiscard: (event: ReactMouseEvent) => void;
 }) {
+  const gt = useGT();
   return (
     <li data-thread-item className="list-none">
       <div
@@ -268,7 +275,7 @@ export function ConversationDockDraftPill(props: {
                   render={
                     <button
                       type="button"
-                      aria-label="Discard draft"
+                      aria-label={gt("Discard draft")}
                       onClick={props.onDiscard}
                       className="pointer-events-none inline-flex size-6 cursor-pointer items-center justify-center rounded-md bg-transparent p-0 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/sidebar-row:pointer-events-auto group-hover/sidebar-row:opacity-100"
                     >
@@ -276,7 +283,9 @@ export function ConversationDockDraftPill(props: {
                     </button>
                   }
                 />
-                <TooltipPopup side="top">Discard draft</TooltipPopup>
+                <TooltipPopup side="top">
+                  <T>Discard draft</T>
+                </TooltipPopup>
               </Tooltip>
             </span>
           </div>

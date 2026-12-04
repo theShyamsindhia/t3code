@@ -3,6 +3,7 @@ import {
   type ExternalSessionCandidate,
   type ThreadId,
 } from "@t3tools/contracts";
+import { T, useGT, Var } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { useEnvironments } from "../../state/environments";
@@ -30,6 +31,7 @@ type Scan = {
 };
 
 export function ExternalSessionsDialog() {
+  const gt = useGT();
   const { environments } = useEnvironments();
   const manage = useAtomCommand(externalSessions, { reportFailure: false });
   const [open, setOpen] = useState(false);
@@ -53,7 +55,7 @@ export function ExternalSessionsDialog() {
           error:
             result._tag === "Success"
               ? null
-              : "Could not scan this environment. Reopen Sync to try again.",
+              : gt("Could not scan this environment. Reopen Sync to try again."),
         };
       }),
     );
@@ -75,7 +77,7 @@ export function ExternalSessionsDialog() {
         setScans((items) =>
           items.map((item) =>
             item.environmentId === scan.environmentId
-              ? { ...item, error: "Could not save selection. Reopen Sync to try again." }
+              ? { ...item, error: gt("Could not save selection. Reopen Sync to try again.") }
               : item,
           ),
         );
@@ -87,7 +89,7 @@ export function ExternalSessionsDialog() {
   const selectedCount = scans.reduce((count, scan) => count + scan.selected.length, 0);
   return (
     <>
-      <SidebarHeaderIconButton label="Sync conversations" onClick={() => void scan()}>
+      <SidebarHeaderIconButton label={gt("Sync conversations")} onClick={() => void scan()}>
         <RefreshCwIcon />
       </SidebarHeaderIconButton>
       <Dialog
@@ -100,21 +102,25 @@ export function ExternalSessionsDialog() {
       >
         <DialogPopup className="max-h-[min(40rem,calc(100dvh-3rem))]">
           <DialogHeader>
-            <DialogTitle>Sync conversations</DialogTitle>
+            <DialogTitle>
+              <T>Sync conversations</T>
+            </DialogTitle>
             <DialogDescription>
-              Choose chats to show in T3. Selected chats refresh automatically. Uncheck a chat to
-              archive its preview.
+              <T>
+                Choose chats to show in T3. Selected chats refresh automatically. Uncheck a chat to
+                archive its preview.
+              </T>
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
             {busy && scans.length === 0 ? (
               <p role="status" className="text-sm text-muted-foreground">
-                Looking for conversations…
+                <T>Looking for conversations…</T>
               </p>
             ) : null}
             {!busy && scans.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Connect an environment to find conversations.
+                <T>Connect an environment to find conversations.</T>
               </p>
             ) : null}
             {scans.map((scan) => (
@@ -127,7 +133,7 @@ export function ExternalSessionsDialog() {
                 ) : null}
                 {!scan.error && scan.candidates.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    No recent external conversations found.
+                    <T>No recent external conversations found.</T>
                   </p>
                 ) : null}
                 {scan.candidates.map((candidate) => (
@@ -168,13 +174,19 @@ export function ExternalSessionsDialog() {
           </DialogPanel>
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>
-              Cancel
+              <T>Cancel</T>
             </Button>
             <Button
               disabled={busy || !scans.some((scan) => !scan.error)}
               onClick={() => void save()}
             >
-              {busy && scans.length > 0 ? "Saving…" : `Track selected (${selectedCount})`}
+              {busy && scans.length > 0 ? (
+                <T>Saving…</T>
+              ) : (
+                <T>
+                  Track selected (<Var>{selectedCount}</Var>)
+                </T>
+              )}
             </Button>
           </DialogFooter>
         </DialogPopup>

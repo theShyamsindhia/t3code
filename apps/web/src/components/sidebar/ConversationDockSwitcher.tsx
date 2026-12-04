@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import * as Option from "effect/Option";
+import { T, useGT, useMessages } from "gt-react";
 import { useLayoutEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { type DraftId } from "../../composerDraftStore";
@@ -25,16 +26,19 @@ function ThreadPreview({ thread }: { thread: EnvironmentThreadShell }) {
       environmentThreadShells.threadShellAtom(scopeThreadRef(thread.environmentId, thread.id)),
     ) ?? thread;
   const detail = useEnvironmentThread(thread.environmentId, thread.id);
-  const preview = conversationDockPreview(current.source, Option.getOrNull(detail.data));
+  const gt = useGT();
+  const resolve = useMessages();
+  const preview = conversationDockPreview(current.source, Option.getOrNull(detail.data), resolve);
   return (
     <>
       <span data-dock-preview-status="">
-        {preview.label}
-        {detail.status === "cached" ? " · Cached" : ""}
+        {detail.status === "cached"
+          ? gt("{status} · Cached", { status: preview.label })
+          : preview.label}
       </span>
       <p>
         {Option.isNone(detail.data) && Option.isSome(detail.error)
-          ? "Preview unavailable. Open this chat to reconnect."
+          ? gt("Preview unavailable. Open this chat to reconnect.")
           : preview.text}
       </p>
     </>
@@ -47,6 +51,7 @@ export function ConversationDockSwitcher(props: {
   activeKey: string | null;
   onSelect: (entry: DockSwitcherEntry) => void;
 }) {
+  const gt = useGT();
   const choice = useConversationDockSwitcher(props);
   const entry = choice?.entries[choice.index];
   const key = entry?.key;
@@ -73,8 +78,10 @@ export function ConversationDockSwitcher(props: {
         <ThreadPreview thread={entry.thread} />
       ) : (
         <>
-          <span data-dock-preview-status="">Unsent draft</span>
-          <p>{entry.text || "Attachments ready to send."}</p>
+          <span data-dock-preview-status="">
+            <T>Unsent draft</T>
+          </span>
+          <p>{entry.text || gt("Attachments ready to send.")}</p>
         </>
       )}
     </div>,

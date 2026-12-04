@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Ellipsis, GripVertical, Pencil, Trash2, Undo2 } from "lucide-react";
 import {
@@ -42,7 +43,7 @@ export function OpenSharedSpaceButton({
         size="sm"
         onClick={() => useRightPanelStore.getState().open(threadRef, "interaction")}
       >
-        Open shared space
+        <T>Open shared space</T>
       </Button>
     </div>
   );
@@ -69,6 +70,7 @@ export function InteractionPanel({
   disabled,
   onSubmit,
 }: InteractionPanelProps) {
+  const gt = useGT();
   const [selectedId, setSelectedId] = useState<string | null>(
     () => presentations.at(-1)?.id ?? null,
   );
@@ -76,8 +78,10 @@ export function InteractionPanel({
   if (!selected)
     return (
       <p className="p-4 text-sm text-muted-foreground">
-        Shared spaces appear here when an agent offers ideas to compare or arrange. Load earlier
-        messages to revisit older spaces.
+        <T>
+          Shared spaces appear here when an agent offers ideas to compare or arrange. Load earlier
+          messages to revisit older spaces.
+        </T>
       </p>
     );
   return (
@@ -85,7 +89,12 @@ export function InteractionPanel({
       {presentations.length > 1 && (
         <div className="px-4 pt-3">
           <Select value={selected.id} onValueChange={(value) => setSelectedId(value)}>
-            <SelectTrigger size="sm" aria-label="Presentation">
+            <SelectTrigger
+              size="sm"
+              aria-label={gt("Presentation", {
+                $context: "picker for which shared space is shown",
+              })}
+            >
               <SelectValue>{selected.presentation.title}</SelectValue>
             </SelectTrigger>
             <SelectPopup>
@@ -129,6 +138,7 @@ export function InteractionEditor({
   disabled: boolean;
   onSubmit: (text: string) => Promise<boolean>;
 }) {
+  const gt = useGT();
   const [draft, setDraft] = useState(() => loadDraft(storageKey, presentation));
   const [undo, setUndo] = useState<InteractionDraft[]>([]);
   const [sending, setSending] = useState(false);
@@ -143,6 +153,8 @@ export function InteractionEditor({
   );
   const locked = sending;
   const response = formatInteractionReply(presentation, draft);
+  const unsortedLabel = gt("Unsorted", { $context: "group of items not yet placed in a group" });
+  const untitledGroupLabel = gt("Untitled group");
 
   const latestDraft = useRef(draft);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the draft for the pagehide flush and writes it to localStorage on a debounce timer
@@ -189,10 +201,12 @@ export function InteractionEditor({
       if (await onSubmit(response)) setSent(response);
       else
         setError(
-          "Couldn’t send yet. Your arrangement is still here; try again when the chat is ready.",
+          gt(
+            "Couldn’t send yet. Your arrangement is still here; try again when the chat is ready.",
+          ),
         );
     } catch {
-      setError("Couldn’t send. Your arrangement is still here; try again.");
+      setError(gt("Couldn’t send. Your arrangement is still here; try again."));
     } finally {
       setSending(false);
     }
@@ -208,8 +222,8 @@ export function InteractionEditor({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label="Undo"
-                title="Undo"
+                aria-label={gt("Undo")}
+                title={gt("Undo")}
                 disabled={locked}
                 onClick={() => {
                   const previous = undo.at(-1);
@@ -224,7 +238,9 @@ export function InteractionEditor({
             )}
             <Menu>
               <MenuTrigger
-                render={<Button variant="ghost" size="icon-xs" aria-label="Arrangement options" />}
+                render={
+                  <Button variant="ghost" size="icon-xs" aria-label={gt("Arrangement options")} />
+                }
               >
                 <Ellipsis />
               </MenuTrigger>
@@ -237,18 +253,21 @@ export function InteractionEditor({
                       index += 1;
                     edit({
                       ...draft,
-                      groups: [...draft.groups, { id: `user-group-${index}`, label: "New group" }],
+                      groups: [
+                        ...draft.groups,
+                        { id: `user-group-${index}`, label: gt("New group") },
+                      ],
                     });
                     setEditingGroupId(`user-group-${index}`);
                   }}
                 >
-                  Add group
+                  <T>Add group</T>
                 </MenuItem>
                 <MenuItem
                   disabled={locked}
                   onClick={() => edit(createInteractionDraft(presentation))}
                 >
-                  Reset arrangement
+                  <T>Reset arrangement</T>
                 </MenuItem>
               </MenuPopup>
             </Menu>
@@ -258,7 +277,7 @@ export function InteractionEditor({
           {presentation.prompt}
         </p>
         <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] items-start gap-5">
-          {[...draft.groups, { id: null, label: "Unsorted" }].map((group) => {
+          {[...draft.groups, { id: null, label: unsortedLabel }].map((group) => {
             const items = draft.items.filter((item) => item.groupId === group.id);
             return (
               <section
@@ -280,7 +299,7 @@ export function InteractionEditor({
                     <div className="min-w-0 flex-1">
                       <Input
                         autoFocus
-                        aria-label={`Group name: ${group.label}`}
+                        aria-label={gt("Group name: {label}", { label: group.label })}
                         value={group.label}
                         maxLength={120}
                         disabled={locked}
@@ -302,15 +321,15 @@ export function InteractionEditor({
                     </div>
                   ) : (
                     <h3 className="min-w-0 flex-1 break-words text-sm font-medium">
-                      {group.label || "Untitled group"}
+                      {group.label || untitledGroupLabel}
                     </h3>
                   )}
                   {group.id !== null && editingGroupId !== group.id && (
                     <Button
                       variant="ghost"
                       size="icon-xs"
-                      aria-label={`Rename ${group.label} group`}
-                      title="Rename group"
+                      aria-label={gt("Rename {label} group", { label: group.label })}
+                      title={gt("Rename group")}
                       disabled={locked}
                       onClick={() => setEditingGroupId(group.id)}
                     >
@@ -323,8 +342,8 @@ export function InteractionEditor({
                       variant="ghost"
                       size="icon-xs"
                       disabled={locked}
-                      title="Remove empty group"
-                      aria-label={`Remove ${group.label} group`}
+                      title={gt("Remove empty group")}
+                      aria-label={gt("Remove {label} group", { label: group.label })}
                       onClick={() =>
                         edit({
                           ...draft,
@@ -374,7 +393,9 @@ export function InteractionEditor({
                           </p>
                         )}
                         {original.emphasis && (
-                          <p className="mt-1 text-xs text-muted-foreground">Emphasized by agent</p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            <T>Emphasized by agent</T>
+                          </p>
                         )}
                         <div className="mt-3 flex flex-wrap items-center gap-1">
                           <div className="min-w-0 flex-1">
@@ -385,14 +406,17 @@ export function InteractionEditor({
                                 edit(moveInteractionItem(draft, item.id, value || null))
                               }
                             >
-                              <SelectTrigger size="xs" aria-label={`Move ${original.label}`}>
+                              <SelectTrigger
+                                size="xs"
+                                aria-label={gt("Move {label}", { label: original.label })}
+                              >
                                 <SelectValue>{group.label}</SelectValue>
                               </SelectTrigger>
                               <SelectPopup>
-                                <SelectItem value="">Unsorted</SelectItem>
+                                <SelectItem value="">{unsortedLabel}</SelectItem>
                                 {draft.groups.map((entry) => (
                                   <SelectItem key={entry.id} value={entry.id}>
-                                    {entry.label || "Untitled group"}
+                                    {entry.label || untitledGroupLabel}
                                   </SelectItem>
                                 ))}
                               </SelectPopup>
@@ -401,7 +425,7 @@ export function InteractionEditor({
                           <Button
                             variant="ghost"
                             size="icon-xs"
-                            aria-label={`Move ${original.label} up`}
+                            aria-label={gt("Move {label} up", { label: original.label })}
                             disabled={locked || index === 0}
                             onClick={() =>
                               edit(
@@ -414,7 +438,7 @@ export function InteractionEditor({
                           <Button
                             variant="ghost"
                             size="icon-xs"
-                            aria-label={`Move ${original.label} down`}
+                            aria-label={gt("Move {label} down", { label: original.label })}
                             disabled={locked || index === items.length - 1}
                             onClick={() =>
                               edit(
@@ -437,14 +461,14 @@ export function InteractionEditor({
                               })
                             }
                           >
-                            Note
+                            <T context="button that shows a note field for this item">Note</T>
                           </Button>
                         </div>
                         {openNotes.has(item.id) && (
                           <div className="mt-2">
                             <Textarea
-                              aria-label={`Note for ${original.label}`}
-                              placeholder="What matters to you?"
+                              aria-label={gt("Note for {label}", { label: original.label })}
+                              placeholder={gt("What matters to you?")}
                               value={item.note}
                               maxLength={1000}
                               disabled={locked}
@@ -466,7 +490,7 @@ export function InteractionEditor({
                   })}
                   {!items.length && (
                     <p className="rounded-md border border-dashed border-border px-2 py-5 text-center text-xs text-muted-foreground">
-                      Move items here
+                      <T>Move items here</T>
                     </p>
                   )}
                 </div>
@@ -480,13 +504,13 @@ export function InteractionEditor({
             aria-expanded={showNote}
             onClick={() => setShowNote((current) => !current)}
           >
-            {showNote ? "Hide note" : draft.note ? "Edit note" : "Add a note"}
+            {showNote ? gt("Hide note") : draft.note ? gt("Edit note") : gt("Add a note")}
           </InlineButton>
           {showNote && (
             <div className="mt-2">
               <Textarea
-                aria-label="Note about your arrangement"
-                placeholder="Anything else the agent should understand?"
+                aria-label={gt("Note about your arrangement")}
+                placeholder={gt("Anything else the agent should understand?")}
                 value={draft.note}
                 maxLength={2000}
                 disabled={locked}
@@ -500,9 +524,9 @@ export function InteractionEditor({
         <p className="text-xs text-muted-foreground" role="status">
           {error ??
             (sent === response
-              ? "Sent to this chat."
+              ? gt("Sent to this chat.")
               : saveError
-                ? "Draft could not be saved on this device."
+                ? gt("Draft could not be saved on this device.")
                 : "")}
         </p>
         <Button
@@ -511,7 +535,11 @@ export function InteractionEditor({
           disabled={disabled || sending || sent === response}
           onClick={() => void submit()}
         >
-          {sending ? "Sending…" : sent === response ? "Sent" : "Send arrangement"}
+          {sending
+            ? gt("Sending…")
+            : sent === response
+              ? gt("Sent", { $context: "status, the arrangement was sent" })
+              : gt("Send arrangement")}
         </Button>
       </div>
     </div>

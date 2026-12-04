@@ -1,4 +1,5 @@
-import { FolderPlusIcon, PlusIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { T, useGT } from "gt-react";
+import { PlusIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -25,7 +26,6 @@ export interface SidebarThreadHeaderProps {
   hasProjects: boolean;
   projectScope: ReactNode;
   syncControl?: ReactNode;
-  onNewProject: () => void;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
   newThreadShortcutLabel: string | null | undefined;
@@ -47,7 +47,6 @@ export function SidebarThreadHeader({
   hasProjects,
   projectScope,
   syncControl,
-  onNewProject,
   onNewThread,
   newThreadDisabled,
   newThreadShortcutLabel,
@@ -62,12 +61,13 @@ export function SidebarThreadHeader({
   activeSearchResultIndex,
   onClearSearch,
 }: SidebarThreadHeaderProps) {
+  const gt = useGT();
   const resultsVisible = isSearching && searchResultCount > 0;
   // Shrinking results can remove the active option; never leave aria-activedescendant pointing at it.
   const activeResultExists = resultsVisible && activeSearchResultIndex < searchResultCount;
   const newThreadLabel = newThreadShortcutLabel
-    ? `New thread (${newThreadShortcutLabel})`
-    : "New thread";
+    ? gt("New thread ({shortcut})", { shortcut: newThreadShortcutLabel })
+    : gt("New thread");
 
   const searchField = (
     <div
@@ -82,8 +82,8 @@ export function SidebarThreadHeader({
         value={searchQuery}
         onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
         onKeyDown={onSearchKeyDown}
-        placeholder="Search"
-        aria-label="Search threads"
+        placeholder={gt("Search", { $context: "search field placeholder" })}
+        aria-label={gt("Search threads")}
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={resultsVisible}
@@ -99,7 +99,7 @@ export function SidebarThreadHeader({
           size="icon-micro"
           variant="ghost-muted"
           className="shrink-0"
-          aria-label="Clear thread search"
+          aria-label={gt("Clear thread search")}
           onClick={() => {
             onClearSearch();
             searchInputRef.current?.focus();
@@ -112,14 +112,17 @@ export function SidebarThreadHeader({
   );
   const newThreadButton = (
     <SidebarHeaderIconButton
-      label="New thread"
+      label={gt("New thread")}
       tooltip={
         showNewThreadInProjectHint ? (
           <span className="flex flex-col gap-0.5">
             <span>{newThreadLabel}</span>
             <span className="text-muted-foreground">
-              New thread in current project: Shift+click
-              {newThreadInProjectShortcutLabel ? ` (${newThreadInProjectShortcutLabel})` : ""}
+              {newThreadInProjectShortcutLabel
+                ? gt("New thread in current project: Shift+click ({shortcut})", {
+                    shortcut: newThreadInProjectShortcutLabel,
+                  })
+                : gt("New thread in current project: Shift+click")}
             </span>
           </span>
         ) : (
@@ -138,7 +141,7 @@ export function SidebarThreadHeader({
         {newThreadButton}
         <span aria-hidden className="mx-1 h-4 w-px bg-sidebar-border" />
         <Popover open={dockSearch.open} onOpenChange={dockSearch.onOpenChange}>
-          <PopoverTrigger render={<SidebarHeaderIconButton label="Search chats" />}>
+          <PopoverTrigger render={<SidebarHeaderIconButton label={gt("Search chats")} />}>
             <SearchIcon />
           </PopoverTrigger>
           <PopoverPopup
@@ -148,7 +151,7 @@ export function SidebarThreadHeader({
             width="lg"
             padding="compact"
             initialFocus={searchInputRef}
-            aria-label="Search chats"
+            aria-label={gt("Search chats")}
           >
             {searchField}
             <div className="max-h-80 overflow-y-auto overscroll-contain">
@@ -156,20 +159,14 @@ export function SidebarThreadHeader({
                 dockSearch.results
               ) : (
                 <p className="px-2 py-4 text-xs text-muted-foreground">
-                  Search titles and messages
+                  <T>Search titles and messages</T>
                 </p>
               )}
             </div>
           </PopoverPopup>
         </Popover>
         {syncControl}
-        {hasProjects ? (
-          projectScope
-        ) : (
-          <SidebarHeaderIconButton label="Add project" onClick={onNewProject}>
-            <FolderPlusIcon />
-          </SidebarHeaderIconButton>
-        )}
+        {hasProjects ? projectScope : null}
       </div>
     );
   }
@@ -178,14 +175,7 @@ export function SidebarThreadHeader({
       {searchField}
       <div className="flex shrink-0 items-center">
         {syncControl}
-        {hasProjects ? (
-          <>
-            {projectScope}
-            <SidebarHeaderIconButton label="Add project" onClick={onNewProject}>
-              <FolderPlusIcon />
-            </SidebarHeaderIconButton>
-          </>
-        ) : null}
+        {hasProjects ? projectScope : null}
         {newThreadButton}
       </div>
     </div>

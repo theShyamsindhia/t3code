@@ -1,4 +1,5 @@
 import type { BrowserPasswordList, DesktopBrowserPasswords } from "@t3tools/contracts";
+import { T, useGT, Var } from "gt-react";
 import { KeyRound } from "lucide-react";
 import { useRef, useState } from "react";
 
@@ -20,6 +21,7 @@ export function PreviewPasswords({
   tabId: string;
   passwords: DesktopBrowserPasswords;
 }) {
+  const gt = useGT();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<BrowserPasswordList | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,7 +38,7 @@ export function PreviewPasswords({
       },
       (cause: unknown) => {
         if (loadGeneration.current === generation)
-          setError(cause instanceof Error ? cause.message : "Could not load saved logins.");
+          setError(cause instanceof Error ? cause.message : gt("Could not load saved logins."));
       },
     );
   };
@@ -50,7 +52,7 @@ export function PreviewPasswords({
       setMessage(await action());
       setData(await passwords.list(tabId));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update saved logins.");
+      setError(cause instanceof Error ? cause.message : gt("Could not update saved logins."));
     } finally {
       setBusy(false);
     }
@@ -73,17 +75,26 @@ export function PreviewPasswords({
     >
       <DialogTrigger
         render={
-          <Button variant="ghost" size="icon-sm" aria-label="Saved logins" title="Saved logins" />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={gt("Saved logins")}
+            title={gt("Saved logins")}
+          />
         }
       >
         <KeyRound />
       </DialogTrigger>
       <DialogPopup>
         <DialogHeader>
-          <DialogTitle>Saved logins</DialogTitle>
+          <DialogTitle>
+            <T>Saved logins</T>
+          </DialogTitle>
           <DialogDescription>
-            Encrypted on this computer, separate for each browser profile. Logins fill only on their
-            exact HTTPS website.
+            <T>
+              Encrypted on this computer, separate for each browser profile. Logins fill only on
+              their exact HTTPS website.
+            </T>
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4 px-6 pb-6">
@@ -97,15 +108,21 @@ export function PreviewPasswords({
                   const result = await passwords.importFile(tabId);
                   return result.cancelled
                     ? ""
-                    : `Imported ${result.imported} logins. Skipped ${result.skipped}.`;
+                    : gt("Imported {imported} logins. Skipped {skipped}.", {
+                        imported: result.imported,
+                        skipped: result.skipped,
+                      });
                 })
               }
             >
-              Import password CSV
+              <T>Import password CSV</T>
             </Button>
             <p className="mt-2 text-xs text-muted-foreground">
-              Export from Aside’s Passwords settings, then choose the file here. Supported columns:
-              url, username, password, and optional name. This is a one-time import.
+              <T>
+                Export from <Var>Aside</Var>’s Passwords settings, then choose the file here.
+                Supported columns: <Var>url</Var>, <Var>username</Var>, <Var>password</Var>, and
+                optional <Var>name</Var>. This is a one-time import.
+              </T>
             </p>
           </div>
           {error ? (
@@ -119,17 +136,21 @@ export function PreviewPasswords({
             </p>
           ) : null}
           {!data && !error ? (
-            <p className="text-sm text-muted-foreground">Loading saved logins…</p>
+            <p className="text-sm text-muted-foreground">
+              <T>Loading saved logins…</T>
+            </p>
           ) : null}
           {data?.logins.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No saved logins in this profile yet.</p>
+            <p className="text-sm text-muted-foreground">
+              <T>No saved logins in this profile yet.</T>
+            </p>
           ) : null}
           <div className="flex max-h-72 flex-col gap-3 overflow-y-auto">
             {data?.logins.map((login) => (
               <div key={login.id} className="rounded-2xl bg-muted/50 p-3">
                 <p className="truncate text-sm font-medium">{login.name}</p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {login.username || "No username"} · {login.origin}
+                  {login.username || gt("No username")} · {login.origin}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <label className="flex items-center gap-2 text-xs">
@@ -140,12 +161,12 @@ export function PreviewPasswords({
                         void run(async () => {
                           await passwords.setAgentAccess(tabId, login.id, checked === true);
                           return checked
-                            ? "Agent sign-in allowed for this login."
-                            : "Agent sign-in disabled for this login.";
+                            ? gt("Agent sign-in allowed for this login.")
+                            : gt("Agent sign-in disabled for this login.");
                         })
                       }
                     />
-                    Allow agent sign-in
+                    <T>Allow agent sign-in</T>
                   </label>
                   <div className="flex gap-1">
                     <Button
@@ -155,11 +176,11 @@ export function PreviewPasswords({
                       onClick={() =>
                         void run(async () => {
                           await passwords.remove(tabId, login.id);
-                          return "Login removed.";
+                          return gt("Login removed.");
                         })
                       }
                     >
-                      Remove
+                      <T>Remove</T>
                     </Button>
                     <Button
                       variant="secondary"
@@ -169,12 +190,16 @@ export function PreviewPasswords({
                         void run(async () => {
                           const result = await passwords.fill(tabId, login.id);
                           return result.status === "filled"
-                            ? "Login filled. Finish signing in in the browser. Agent page access stays protected until a full navigation."
-                            : "This form needs your help. Finish signing in in the browser; reload afterward if agent access remains protected.";
+                            ? gt(
+                                "Login filled. Finish signing in in the browser. Agent page access stays protected until a full navigation.",
+                              )
+                            : gt(
+                                "This form needs your help. Finish signing in in the browser; reload afterward if agent access remains protected.",
+                              );
                         })
                       }
                     >
-                      Fill
+                      <T context="button, fills a saved login into the page">Fill</T>
                     </Button>
                   </div>
                 </div>
@@ -182,8 +207,10 @@ export function PreviewPasswords({
             ))}
           </div>
           <p className="text-xs text-muted-foreground">
-            Agent sign-in is off by default. MFA, passkeys, and CAPTCHA stay with you. Removing a
-            login does not sign out an existing website session.
+            <T>
+              Agent sign-in is off by default. MFA, passkeys, and CAPTCHA stay with you. Removing a
+              login does not sign out an existing website session.
+            </T>
           </p>
         </div>
       </DialogPopup>
