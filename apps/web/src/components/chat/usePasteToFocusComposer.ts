@@ -1,5 +1,4 @@
 import { pasteTextToFocusComposer } from "./composerFocusRedirect";
-import { readPastedComposerContext } from "../composerInlineTokenPaste";
 import { useEffect } from "react";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { getTerminalFocusOwner } from "../../lib/terminalFocus";
@@ -25,11 +24,7 @@ export function usePasteToFocusComposer(
       const text = pasteTextToFocusComposer(event);
       const clipboardData = event.clipboardData;
       if (text === null || clipboardData === null) return;
-      if (
-        ((readPastedComposerContext(clipboardData)?.records.length ?? 0) === 0 &&
-          composerRef.current?.pasteTextAtEnd(text)) ||
-        composerRef.current?.insertTextAtEnd(text, { clipboardData })
-      ) {
+      if (composerRef.current?.pasteTextAtEnd(clipboardData, { bypassAutoAttachment: false })) {
         event.preventDefault();
         event.stopPropagation();
       }

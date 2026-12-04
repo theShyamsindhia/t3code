@@ -7,13 +7,13 @@ import {
 } from "@t3tools/shared/themePreview";
 import { cn } from "../../lib/utils";
 import { ThemeWireframe } from "./ThemeWireframe";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   getThemeColorsForMode,
   getThemeModes,
   type ThemeAppearance,
   type ThemeDefinition,
 } from "../../themePalette";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const THEME_PREVIEW_ROLES = [
   "sidebar",
@@ -172,53 +172,50 @@ export function ThemePreviewCircles({
         const mode = preview.mode;
         const isPicked = activeModes.includes(mode);
         return (
-          <Tooltip key={mode}>
-            <TooltipTrigger
-              render={
-                <button
-                  aria-label={
-                    mode === "light"
-                      ? gt("Use {label} light mode", { label })
-                      : gt("Use {label} dark mode", { label })
-                  }
-                  aria-pressed={isPicked}
-                  className={cn(
-                    "relative flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-lg p-1 outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
-                    isPicked && "bg-accent/30",
-                  )}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onSelectMode(mode);
-                  }}
-                  type="button"
-                >
-                  <ThemeWireframe className="h-16" panes={[{ colors: preview.colors }]} />
-                  {isPicked ? (
-                    <>
-                      <span
-                        aria-hidden
-                        className="pointer-events-none absolute inset-0 rounded-lg"
-                        style={{ boxShadow: "inset 0 0 0 2px var(--ring)" }}
-                      />
-                      <span
-                        aria-hidden
-                        className="pointer-events-none absolute bottom-0.5 right-0.5 flex size-5 items-center justify-center rounded-full border border-border/70 bg-background text-foreground shadow-sm"
-                      >
-                        {mode === "light" ? (
-                          <SunIcon className="size-3" />
-                        ) : (
-                          <MoonIcon className="size-3" />
-                        )}
-                      </span>
-                    </>
-                  ) : null}
-                </button>
-              }
-            />
-            <TooltipPopup>
-              {mode === "light" ? gt("Use for light mode only") : gt("Use for dark mode only")}
-            </TooltipPopup>
-          </Tooltip>
+          <SharedTooltipTrigger
+            key={mode}
+            render={
+              <button
+                aria-label={
+                  mode === "light"
+                    ? gt("Use {label} light mode", { label })
+                    : gt("Use {label} dark mode", { label })
+                }
+                aria-pressed={isPicked}
+                className={cn(
+                  "relative flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-lg p-1 outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+                  isPicked && "bg-accent/30",
+                )}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onSelectMode(mode);
+                }}
+                type="button"
+              >
+                <ThemeWireframe className="h-16" panes={[{ colors: preview.colors }]} />
+                {isPicked ? (
+                  <>
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 rounded-lg"
+                      style={{ boxShadow: "inset 0 0 0 2px var(--ring)" }}
+                    />
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute bottom-0.5 right-0.5 flex size-5 items-center justify-center rounded-full border border-border/70 bg-background text-foreground shadow-sm"
+                    >
+                      {mode === "light" ? (
+                        <SunIcon className="size-3" />
+                      ) : (
+                        <MoonIcon className="size-3" />
+                      )}
+                    </span>
+                  </>
+                ) : null}
+              </button>
+            }
+            label={mode === "light" ? gt("Use for light mode only") : gt("Use for dark mode only")}
+          />
         );
       })}
     </div>

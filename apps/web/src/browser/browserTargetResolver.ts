@@ -67,48 +67,14 @@ const reachesEnvironmentLoopback = (target: ConnectionTarget): boolean =>
 export const tunnelsEnvironmentLoopback = (target: ConnectionTarget | undefined): boolean =>
   isElectron && !(target !== undefined && reachesEnvironmentLoopback(target));
 
-const resolveLoopbackUrl = (
+const resolveLoopbackUrlOrThrow = (
   environmentId: EnvironmentId,
   rawUrl: string,
   tunnelled: boolean,
 ): string => {
-  try {
-    const normalizedUrl = normalizePreviewUrl(rawUrl);
-    const parsed = new URL(normalizedUrl);
-    if (tunnelled || !isLoopbackHost(parsed.hostname)) return normalizedUrl;
-    const target = readPreparedConnection(environmentId)?.target;
-    if (target && reachesEnvironmentLoopback(target)) return normalizedUrl;
-    return resolveEnvironmentPortTarget(
-      environmentId,
-      {
-        kind: "environment-port",
-        port: Number(parsed.port || (parsed.protocol === "https:" ? 443 : 80)),
-        protocol: parsed.protocol === "https:" ? "https" : "http",
-        path: `${parsed.pathname}${parsed.search}${parsed.hash}`,
-      },
-      readEnvironmentUrl(environmentId),
-      rawUrl,
-      parsed,
-    ).resolvedUrl;
-  } catch {
-    return rawUrl;
-  }
-};
-
-/** The URL an in-app tab loads. A desktop webview keeps localhost; its partition reaches the environment. */
-export const resolveDiscoveredServerUrl = (environmentId: EnvironmentId, rawUrl: string): string =>
-  resolveLoopbackUrl(environmentId, rawUrl, isElectron);
-
-/** The URL for the system browser, which has no tunnel and needs an address it can reach itself. */
-export const resolveExternalServerUrl = (environmentId: EnvironmentId, rawUrl: string): string =>
-  resolveLoopbackUrl(environmentId, rawUrl, false);
-
-/** An explicit open must report an unreachable environment, never open the client's localhost. */
-export function resolveLocalServerUrl(environmentId: EnvironmentId, rawUrl: string): string {
   const normalizedUrl = normalizePreviewUrl(rawUrl);
   const parsed = new URL(normalizedUrl);
-  // Desktop tabs reach every environment's loopback through the preview tunnel.
-  if (isElectron || !isLoopbackHost(parsed.hostname)) return normalizedUrl;
+  if (tunnelled || !isLoopbackHost(parsed.hostname)) return normalizedUrl;
   const target = readPreparedConnection(environmentId)?.target;
   if (target && reachesEnvironmentLoopback(target)) return normalizedUrl;
   return resolveEnvironmentPortTarget(
@@ -123,4 +89,34 @@ export function resolveLocalServerUrl(environmentId: EnvironmentId, rawUrl: stri
     rawUrl,
     parsed,
   ).resolvedUrl;
-}
+};
+
+const resolveLoopbackUrl = (
+  environmentId: EnvironmentId,
+  rawUrl: string,
+  tunnelled: boolean,
+): string => {
+  try {
+    return resolveLoopbackUrlOrThrow(environmentId, rawUrl, tunnelled);
+  } catch {
+    return rawUrl;
+  }
+};
+
+/** The URL an in-app tab loads. A desktop webview keeps localhost; its partition reaches the environment. */
+export const resolveDiscoveredServerUrl = (environmentId: EnvironmentId, rawUrl: string): string =>
+  resolveLoopbackUrl(environmentId, rawUrl, isElectron);
+
+/** The URL for the system browser, which has no tunnel and needs an address it can reach itself. */
+export const resolveExternalServerUrl = (environmentId: EnvironmentId, rawUrl: string): string =>
+  resolveLoopbackUrl(environmentId, rawUrl, false);
+
+/** Like `resolveExternalServerUrl`, but throws when this machine has no route to the environment's loopback. */
+export const resolveReachableExternalServerUrl = (
+  environmentId: EnvironmentId,
+  rawUrl: string,
+): string => resolveLoopbackUrlOrThrow(environmentId, rawUrl, false);
+
+/** An explicit open in an in-app tab: desktop tabs reach every environment's loopback through the preview tunnel. */
+export const resolveLocalServerUrl = (environmentId: EnvironmentId, rawUrl: string): string =>
+  resolveLoopbackUrlOrThrow(environmentId, rawUrl, isElectron);

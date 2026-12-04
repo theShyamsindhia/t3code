@@ -39,6 +39,8 @@ export function buildDesktopActivitySnapshot(
       // The panel has no guest-request row; a waiting guest needs the owner like a question does.
       if (status === "request") status = "input";
       if (status === "preparing") status = "working";
+      // A thread waiting on its connection has no live status to report, like an unavailable environment.
+      if (status === "connecting" || status === "offline" || status === "reconnecting") continue;
       if (status === "ready" && thread.latestRun?.status === "failed") status = "failed";
       if (status === "ready") continue;
       if (thread.settledOverride === "settled" && status !== "working" && status !== "waiting")

@@ -67,10 +67,10 @@ import {
   useSidebar,
   useSidebarVisibility,
 } from "./ui/sidebar";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { registerCommands, registerMenuAction } from "../shortcuts/dispatcher";
 import { resolveThreadRouteRef } from "../threadRoutes";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
 
@@ -404,35 +404,34 @@ function SidebarControl({
       data-sidebar-control=""
     >
       {showSidebar ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <SidebarTrigger
-                variant={
-                  !dock && isSidebarVisible && stageBackdropVariant ? "media-navigation" : "ghost"
-                }
-                className={cn(
-                  "pointer-events-auto",
-                  !dock &&
-                    isSidebarVisible &&
-                    stageBackdropVariant &&
-                    "relative top-auto translate-y-0",
-                )}
-                aria-label={dock ? gt("Toggle conversations") : gt("Toggle main sidebar")}
-                orientation={dock ? "horizontal" : "vertical"}
-              />
-            }
-          />
-          <TooltipPopup side="bottom">
-            {dock
+        <SharedTooltipTrigger
+          render={
+            <SidebarTrigger
+              variant={
+                !dock && isSidebarVisible && stageBackdropVariant ? "media-navigation" : "ghost"
+              }
+              className={cn(
+                "pointer-events-auto",
+                !dock &&
+                  isSidebarVisible &&
+                  stageBackdropVariant &&
+                  "relative top-auto translate-y-0",
+              )}
+              aria-label={dock ? gt("Toggle conversations") : gt("Toggle main sidebar")}
+              orientation={dock ? "horizontal" : "vertical"}
+            />
+          }
+          label={
+            dock
               ? shortcutLabel
                 ? gt("Toggle conversations ({shortcut})", { shortcut: shortcutLabel })
                 : gt("Toggle conversations")
               : shortcutLabel
                 ? gt("Toggle main sidebar ({shortcut})", { shortcut: shortcutLabel })
-                : gt("Toggle main sidebar")}
-          </TooltipPopup>
-        </Tooltip>
+                : gt("Toggle main sidebar")
+          }
+          side="bottom"
+        />
       ) : null}
     </div>
   );
@@ -548,6 +547,7 @@ export function AppSidebarLayout({
             role="navigation"
             aria-label={gt("Threads")}
             resizable={{
+              collapseOnResize: true,
               maxWidth: sidebarMaximumWidth,
               minWidth: sidebarMinimumWidth,
               shouldAcceptWidth: ({ currentWidth, nextWidth, wrapper }) =>

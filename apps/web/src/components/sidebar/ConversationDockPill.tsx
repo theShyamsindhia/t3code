@@ -16,6 +16,7 @@ import type {
 
 import { cn } from "~/lib/utils";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
+import { ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 // Pills own their look. Thread state and handlers come from SidebarThreadRow and
@@ -74,156 +75,154 @@ export function ConversationDockThreadPill({
     props.isWoke && "group-any-hover/sidebar-row:static",
   );
   return (
-    <Tooltip disabled={props.isDragging}>
-      <TooltipTrigger
-        render={
-          <div
-            ref={attachRow}
-            role="button"
-            tabIndex={0}
-            aria-label={props.label}
-            aria-current={props.ariaCurrent}
-            data-testid="conversation-dock-row"
-            data-conversation-dock-row={props.threadKey}
-            aria-busy={props.regeneratingTitle || undefined}
-            className={cn(
-              pillSurfaceClassName,
-              "flex h-[var(--conversation-dock-row-height,2.25rem)] items-center gap-2.5 px-2.5",
-              props.isActive
-                ? "bg-sidebar-row-active text-sidebar-foreground"
-                : props.isSelected || props.isSwept
-                  ? "bg-sidebar-row-selected text-sidebar-foreground"
-                  : props.hasUnsentDraft
-                    ? cn(pillDraftTintClassName, "text-sidebar-foreground")
-                    : props.recedes
-                      ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
-                      : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
-              props.isFileDragOver && "ring-1 ring-inset ring-primary/70",
-              props.isFileDragOver &&
-                !props.isActive &&
-                !props.isSelected &&
-                "bg-sidebar-row-hover",
-              props.isDragging &&
-                "bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active text-sidebar-foreground opacity-100 shadow-lg",
-            )}
-            onClick={props.onClick}
-            onDoubleClick={props.onDoubleClick}
-            onKeyDown={props.onKeyDown}
-            onContextMenu={props.onContextMenu}
-          />
-        }
+    <ThreadHoverCardTrigger
+      card={props.details}
+      disabled={props.isDragging}
+      side="top"
+      sideOffset={12}
+      render={
+        <div
+          ref={attachRow}
+          role="button"
+          tabIndex={0}
+          aria-label={props.label}
+          aria-current={props.ariaCurrent}
+          data-testid="conversation-dock-row"
+          data-conversation-dock-row={props.threadKey}
+          aria-busy={props.regeneratingTitle || undefined}
+          className={cn(
+            pillSurfaceClassName,
+            "flex h-[var(--conversation-dock-row-height,2.25rem)] items-center gap-2.5 px-2.5",
+            props.isActive
+              ? "bg-sidebar-row-active text-sidebar-foreground"
+              : props.isSelected || props.isSwept
+                ? "bg-sidebar-row-selected text-sidebar-foreground"
+                : props.hasUnsentDraft
+                  ? cn(pillDraftTintClassName, "text-sidebar-foreground")
+                  : props.recedes
+                    ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+                    : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
+            props.isFileDragOver && "ring-1 ring-inset ring-primary/70",
+            props.isFileDragOver && !props.isActive && !props.isSelected && "bg-sidebar-row-hover",
+            props.isDragging &&
+              "bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active text-sidebar-foreground opacity-100 shadow-lg",
+          )}
+          onClick={props.onClick}
+          onDoubleClick={props.onDoubleClick}
+          onKeyDown={props.onKeyDown}
+          onContextMenu={props.onContextMenu}
+        />
+      }
+    >
+      <span
+        className={cn(
+          "flex shrink-0 items-center transition-opacity",
+          (!props.isActive || props.settled) &&
+            "opacity-80 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
+        )}
       >
+        {props.project ? <ProjectFavicon project={props.project} className="size-4" /> : null}
+      </span>
+      {props.draftIndicator}
+      {props.title}
+      {props.pinIndicator}
+      {props.status ? (
+        <span
+          role="status"
+          aria-label={props.status.label}
+          className={cn("flex shrink-0", props.status.className)}
+        >
+          <span aria-hidden className="size-1.5 rounded-full bg-current" />
+        </span>
+      ) : null}
+      {props.regeneratingTitle ? (
+        <span role="status" className="sr-only">
+          <T>Regenerating title</T>
+        </span>
+      ) : null}
+      {props.isDragging ? (
+        props.dropBadge
+      ) : (
         <span
           className={cn(
-            "flex shrink-0 items-center transition-opacity",
-            (!props.isActive || props.settled) &&
-              "opacity-80 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
+            "relative ml-auto flex h-6 min-w-6 shrink-0 items-center justify-end",
+            props.isSwept && "hidden",
           )}
         >
-          {props.project ? <ProjectFavicon project={props.project} className="size-4" /> : null}
-        </span>
-        {props.draftIndicator}
-        {props.title}
-        {props.pinIndicator}
-        {props.status ? (
-          <span
-            role="status"
-            aria-label={props.status.label}
-            className={cn("flex shrink-0", props.status.className)}
-          >
-            <span aria-hidden className="size-1.5 rounded-full bg-current" />
-          </span>
-        ) : null}
-        {props.regeneratingTitle ? (
-          <span role="status" className="sr-only">
-            <T>Regenerating title</T>
-          </span>
-        ) : null}
-        {props.isDragging ? (
-          props.dropBadge
-        ) : (
           <span
             className={cn(
-              "relative ml-auto flex h-6 min-w-6 shrink-0 items-center justify-end",
-              props.isSwept && "hidden",
+              "inline-flex justify-end tabular-nums text-secondary-label transition-opacity",
+              !props.isWoke && "group-any-hover/sidebar-row:opacity-0",
             )}
           >
-            <span
-              className={cn(
-                "inline-flex justify-end tabular-nums text-secondary-label transition-opacity",
-                !props.isWoke && "group-any-hover/sidebar-row:opacity-0",
-              )}
-            >
-              {props.snoozeWakeLabel !== null ? (
-                <span className="text-xs text-info-foreground tabular-nums">
-                  {props.snoozeWakeLabel}
-                </span>
-              ) : props.isWoke ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <button
-                        type="button"
-                        aria-label={gt("Dismiss Woke notification")}
-                        onClick={props.onAcknowledgeWoke}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs font-medium text-warning-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                      >
-                        <AlarmClockIcon aria-hidden className="size-3" />
-                        <span role="status">
-                          {gt("Woke", { $context: "thread status: woke from snooze" })}
-                        </span>
-                      </button>
-                    }
-                  />
-                  <TooltipPopup side="top">
-                    <T>Dismiss Woke notification</T>
-                  </TooltipPopup>
-                </Tooltip>
-              ) : null}
-            </span>
-            {props.action === "unsnooze" ? (
-              <button
-                type="button"
-                aria-label={gt("Wake thread now")}
-                onClick={props.onAction}
-                onPointerDown={props.onActionPointerDown}
-                className={actionClassName}
-              >
-                <AlarmClockOffIcon className="size-3.5" />
-              </button>
-            ) : props.action === null ? null : (
+            {props.snoozeWakeLabel !== null ? (
+              <span className="text-xs text-info-foreground tabular-nums">
+                {props.snoozeWakeLabel}
+              </span>
+            ) : props.isWoke ? (
               <Tooltip>
                 <TooltipTrigger
                   render={
                     <button
                       type="button"
-                      aria-label={
-                        props.action === "unsettle" ? gt("Move to Working") : gt("Move to Settled")
-                      }
-                      onClick={props.onAction}
-                      onPointerDown={props.onActionPointerDown}
-                      className={actionClassName}
-                    />
+                      aria-label={gt("Dismiss Woke notification")}
+                      onClick={props.onAcknowledgeWoke}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs font-medium text-warning-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
+                      <AlarmClockIcon aria-hidden className="size-3" />
+                      <span role="status">
+                        {gt("Woke", { $context: "thread status: woke from snooze" })}
+                      </span>
+                    </button>
                   }
-                >
-                  {props.action === "unsettle" ? (
-                    <Undo2Icon className="size-3.5" />
-                  ) : (
-                    <ArrowDownToLineIcon aria-hidden className="size-3.5" />
-                  )}
-                </TooltipTrigger>
+                />
                 <TooltipPopup side="top">
-                  {props.action === "unsettle" ? gt("Move to Working") : gt("Move to Settled")}
+                  <T>Dismiss Woke notification</T>
                 </TooltipPopup>
               </Tooltip>
-            )}
+            ) : null}
           </span>
-        )}
-        {props.isSwept ? props.dropBadge : null}
-        {props.jumpBadge}
-      </TooltipTrigger>
-      {props.details}
-    </Tooltip>
+          {props.action === "unsnooze" ? (
+            <button
+              type="button"
+              aria-label={gt("Wake thread now")}
+              onClick={props.onAction}
+              onPointerDown={props.onActionPointerDown}
+              className={actionClassName}
+            >
+              <AlarmClockOffIcon className="size-3.5" />
+            </button>
+          ) : props.action === null ? null : (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={
+                      props.action === "unsettle" ? gt("Move to Working") : gt("Move to Settled")
+                    }
+                    onClick={props.onAction}
+                    onPointerDown={props.onActionPointerDown}
+                    className={actionClassName}
+                  />
+                }
+              >
+                {props.action === "unsettle" ? (
+                  <Undo2Icon className="size-3.5" />
+                ) : (
+                  <ArrowDownToLineIcon aria-hidden className="size-3.5" />
+                )}
+              </TooltipTrigger>
+              <TooltipPopup side="top">
+                {props.action === "unsettle" ? gt("Move to Working") : gt("Move to Settled")}
+              </TooltipPopup>
+            </Tooltip>
+          )}
+        </span>
+      )}
+      {props.isSwept ? props.dropBadge : null}
+      {props.jumpBadge}
+    </ThreadHoverCardTrigger>
   );
 }
 

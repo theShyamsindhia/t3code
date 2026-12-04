@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
+  EnvironmentId,
   EventId,
   GuestMessageId,
   GuestShareId,
@@ -17,6 +18,7 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
@@ -45,7 +47,10 @@ const layerTest = OrchestrationMilestones.layer.pipe(
   Layer.provideMerge(
     Layer.mergeAll(
       layerDatabase,
-      ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
+      ProjectionStore.layer.pipe(
+        Layer.provide(NodeCrypto.layerDigest),
+        Layer.provide(layerDatabase),
+      ),
       EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
       ProviderReplayHarness.layerWithRegistry(
         { name: "milestones" },
@@ -106,6 +111,40 @@ it.effect("tells each thread transition once, with its lineage", () =>
     const childThreadId = (yield* projections.getThreadProjection(parentThreadId)).subagents[0]!
       .childThreadId!;
     const childRun = (yield* projections.getThreadRecords(childThreadId, ["runs"])).runs[0]!;
+    // A workflow run's agent step, which a filter on its run picks out.
+    const stepThreadId = ThreadId.make("thread:milestone-workflow-step");
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create-milestone-step"),
+      threadId: stepThreadId,
+      projectId: ProjectId.make("project:milestones"),
+      title: "Triage",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "system",
+      creationSource: "server",
+      workflowRun: {
+        environmentId: EnvironmentId.make("environment:milestones"),
+        runId: "workflow-run:milestones",
+        workflow: "review",
+        step: "triage",
+      },
+    });
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("start-milestone-step"),
+      threadId: stepThreadId,
+      messageId: MessageId.make("message:milestone-step"),
+      text: "Triage the issue",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+      createdBy: "system",
+      creationSource: "server",
+    });
+    const stepRun = (yield* projections.getThreadRecords(stepThreadId, ["runs"])).runs[0]!;
     const parent = yield* projections.getThread(parentThreadId);
     const now = yield* DateTime.now;
     const base = (id: string, threadId: ThreadId) => ({
@@ -213,6 +252,7 @@ it.effect("tells each thread transition once, with its lineage", () =>
       shared("event:guest-closed", null),
       wake,
       wake,
+      ended("event:step-done", stepRun, "completed"),
     ]) {
       yield* feeder.handle(event);
     }
@@ -235,7 +275,14 @@ it.effect("tells each thread transition once, with its lineage", () =>
         ["thread.guest_request:guest:two", parentThreadId, null, false],
         ["thread.guest_request_resolved:guest:two", parentThreadId, null, false],
         ["pr.watch_wake:message:pr-wake", parentThreadId, null, false],
+        [`thread.run_settled:${stepRun.id}`, stepThreadId, null, false],
       ],
+    );
+    assert.deepStrictEqual(
+      (yield* hub.recent({ filter: { workflowRunIds: ["workflow-run:milestones"] } })).events.map(
+        (event) => event.threadId,
+      ),
+      [stepThreadId],
     );
     const [, child, asked, answered, , sent, , closed, woke] = events;
     assert.deepInclude(child, { outcome: "failed", projectId: parent.projectId });
