@@ -8,6 +8,7 @@ import { isLoopbackHost, normalizePreviewUrl } from "@t3tools/shared/preview";
 import { ensureClientSettingsHydrated, getClientSettings } from "~/hooks/useSettings";
 import { readEnvironmentScope } from "~/state/session";
 import { isPreviewAvailableFor } from "./previewRuntime";
+import { isWebUrl } from "./webUrl";
 
 export interface ResolveLinkTargetInput {
   readonly url: string;
@@ -35,15 +36,6 @@ export function isLocalServerUrl(rawUrl: string): boolean {
   try {
     const url = new URL(normalizePreviewUrl(rawUrl));
     return (url.protocol === "http:" || url.protocol === "https:") && isLoopbackHost(url.hostname);
-  } catch {
-    return false;
-  }
-}
-
-function isWebUrl(url: string): boolean {
-  try {
-    const { protocol } = new URL(url);
-    return protocol === "http:" || protocol === "https:";
   } catch {
     return false;
   }

@@ -4,7 +4,7 @@ import {
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
@@ -22,7 +22,8 @@ export const InteractionToolkit = Toolkit.make(
     ],
   })
     .annotate(Tool.Readonly, true)
-    .annotate(Tool.Destructive, false),
+    .annotate(Tool.Destructive, false)
+    .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
   Tool.make("t3_interaction_present", {
     description:
       "Show a small Shared space beside this chat when comparing examples or grouping ideas would help the user express a preference. Start with 2–4 plain-text items and 2–3 meaningful groups, focusing on one decision. Avoid a questionnaire covering every possible situation. Only expand when the user asks for more detail (maximum 12 items and 4 groups); null groupId leaves an item unsorted. Emphasis highlights an item without implying the user chose it. Ask one clear question. The user can move, reorder, annotate, and send their arrangement as a normal reply. This tool returns immediately, not their answer. Finish the turn; do not poll or repeat the call while waiting. Each call is a separate presentation retained in history, so preserve item IDs when revising an idea. Use text for simpler questions. Never supply HTML, executable UI, or pretend user preferences. Keep the complete input below 6 KB. Mobile and other clients can answer your accompanying text summary.",
@@ -36,5 +37,6 @@ export const InteractionToolkit = Toolkit.make(
     ],
   })
     .annotate(Tool.Readonly, true)
-    .annotate(Tool.Destructive, false),
+    .annotate(Tool.Destructive, false)
+    .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
 );

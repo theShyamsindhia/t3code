@@ -48,7 +48,6 @@ interface ConversationDockThreadPillProps {
   /** Null when the thread's environment cannot run the action. */
   readonly action: ConversationDockPillAction | null;
   readonly title: ReactNode;
-  readonly accessibleTitle: ReactNode;
   readonly draftIndicator: ReactNode;
   readonly pinIndicator: ReactNode;
   readonly dropBadge: ReactNode;
@@ -112,7 +111,6 @@ export function ConversationDockThreadPill({
           />
         }
       >
-        {props.accessibleTitle}
         <span
           className={cn(
             "flex shrink-0 items-center transition-opacity",

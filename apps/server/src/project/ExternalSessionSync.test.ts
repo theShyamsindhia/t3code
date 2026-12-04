@@ -95,6 +95,7 @@ const fixture = Effect.gen(function* () {
       Stream.succeed({
         _tag: "Importable",
         thread: transcript,
+        worktree: null,
         source: {
           provider: "codex",
           providerInstanceId: transcript.providerInstanceId,

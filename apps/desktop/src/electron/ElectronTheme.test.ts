@@ -135,7 +135,7 @@ describe("ElectronTheme", () => {
       assert.equal(themeState.themeSource, "light");
       portal.report(null);
       assert.equal(themeState.themeSource, "system");
-    }).pipe(Effect.scoped),
+    }),
   );
 
   it.effect("keeps an explicit appearance over the desktop color scheme", () =>
@@ -150,7 +150,7 @@ describe("ElectronTheme", () => {
 
       yield* theme.setSource("system");
       assert.equal(themeState.themeSource, "dark");
-    }).pipe(Effect.scoped),
+    }),
   );
 
   it.effect("stops following the desktop when the layer is released", () =>
@@ -168,6 +168,6 @@ describe("ElectronTheme", () => {
       });
       yield* theme.setSource("system");
       assert.equal(themeState.themeSource, "system");
-    }).pipe(Effect.scoped),
+    }),
   );
 });

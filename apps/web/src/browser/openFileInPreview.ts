@@ -171,7 +171,9 @@ async function openUrlInPreviewOnce<E>(
       url,
       viewport: defaults.viewport,
       profileId,
-      ...(runtime === undefined ? {} : { runtime }),
+      ...(runtime === undefined
+        ? {}
+        : { runtime, zoomFactor: defaults.zoomFactor, colorScheme: defaults.appearance }),
     },
   });
   return mapAtomCommandResult(result, (snapshot) => {

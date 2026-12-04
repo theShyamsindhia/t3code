@@ -20,7 +20,7 @@ export function SettingsGroup({
         variant === "grouped" ? "border-y border-border/60" : "space-y-1",
         variant === "grouped" &&
           divided &&
-          "[&>*+*]:border-t [&>*+*]:border-border/50 [&>[data-slot=settings-row]]:rounded-none",
+          "*:not-first:border-t *:not-first:border-border/50 [&>[data-slot=settings-row]]:rounded-none",
         className,
       )}
     />

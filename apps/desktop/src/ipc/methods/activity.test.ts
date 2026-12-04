@@ -104,7 +104,7 @@ it.effect("accepts only the main renderer, validates snapshots, and clears stale
           ),
       } as ElectronApp.ElectronApp["Service"]),
       Effect.provide(
-        DesktopIpc.layer({
+        DesktopIpc.layerTest({
           handle: (channel, handler) => {
             handlers.set(channel, handler);
           },
