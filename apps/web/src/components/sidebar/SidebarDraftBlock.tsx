@@ -39,6 +39,7 @@ import {
   sidebarCardHeightRem,
 } from "./SidebarThreadRow";
 import { ConversationDockDraftPill } from "./ConversationDockPill";
+import type { DockStep } from "./conversationDockOrder";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { resolveSidebarRowLines, type SidebarRowLayout } from "./sidebarRowLayout";
 
@@ -127,6 +128,8 @@ export function draftTerminalLabel(
 
 const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   dock: boolean;
+  dockStep?: DockStep | undefined;
+  dockHeat?: number | undefined;
   draftId: DraftId;
   composer: ComposerThreadDraftState | null;
   fallbackLabel: string | null;
@@ -224,6 +227,9 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     return (
       <ConversationDockDraftPill
         draftId={draftId}
+        step={props.dockStep}
+        heat={props.dockHeat}
+        jumpBadge={props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}
         preview={preview}
         label={accessibility.label}
         ariaCurrent={accessibility.current}
@@ -374,6 +380,8 @@ export function useSidebarDrafts(
 
 export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   dock: boolean;
+  dockStep?: DockStep | undefined;
+  dockHeat?: number | undefined;
   draftIds: readonly DraftId[];
   routeDraftComposer: ComposerThreadDraftState | null;
   terminalLabels: ReadonlyMap<string, string>;
@@ -425,6 +433,8 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
         return (
           <SidebarDraftRow
             dock={props.dock}
+            dockStep={props.dockStep}
+            dockHeat={props.dockHeat}
             key={draftId}
             draftId={draftId}
             composer={composer}

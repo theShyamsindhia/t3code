@@ -80,6 +80,21 @@ Enable **Settings → Labs → Boring sidebar (group by project)** on web, deskt
 
 On web and desktop, set **Settings → General → Project order** to **Manual**, then drag a project heading onto another heading to move the folder and its threads. Pinned projects stay above unpinned projects.
 
+## Find recent chats in the dock
+
+On wide windows, the dock's **Working** view keeps your warmest chat in the middle. Chats cool toward
+both ends, so the ones you are using sit next to each other. Chats that are running or waiting for
+you come first, then the most recently active. Pinned chats and drafts are placed the same way.
+
+- **Heat**: Each pill is tinted with your theme's accent color. The stronger the tint, the more
+  recent the activity. A chat you have not touched for two weeks has none.
+- **Pills stay put while you point at them**: The strip rearranges once your pointer leaves it.
+- **The open chat stays in sight**: If it has gone cold, it waits at the end of the strip nearest its
+  place. Send a message to bring it to the middle.
+- **Shortcuts**: The first thread-jump shortcut opens the warmest chat.
+
+You can still drag a chat onto the composer, but not reorder the **Working** view by hand.
+
 ## Check activity from the macOS menu bar
 
 In the desktop app, click the T3 menu-bar icon to see chats that need your input

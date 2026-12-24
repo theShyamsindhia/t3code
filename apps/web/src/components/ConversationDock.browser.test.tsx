@@ -2,7 +2,9 @@ import "../index.css";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import type * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -156,4 +158,66 @@ it("a confirmed dock rename shows the new title while the server is saving it", 
   expect(document.querySelector(`[data-thread-item="${threadKey}"]`)?.textContent).not.toContain(
     thread.title,
   );
+});
+
+it("keeps the warmest chat in the middle of the strip and the open one in sight", async () => {
+  await page.viewport(1400, 900);
+  const threads = Array.from({ length: 16 }, (_, index) => ({
+    ...threadWithHistory(`warmth-${index}`, 1),
+    shell: {
+      latestRunId: null,
+      latestUserMessageAt: DateTime.makeUnsafe(Date.UTC(2026, 5, 20) - index * 3_600_000),
+      // Pins used to fill the strip's start whatever their age.
+      ...(index > 10 ? { pinnedAt: DateTime.makeUnsafe(0), pinOrderKey: `a${index}` } : {}),
+    },
+  }));
+  using _environment = installFakeEnvironment(threads, {
+    // Only the desktop app binds the thread jumps; the browser keeps those keys for its tabs.
+    keybindings: DEFAULT_RESOLVED_KEYBINDINGS.map(({ whenAst, ...binding }) =>
+      binding.command.startsWith("thread.jump.") || whenAst === undefined
+        ? binding
+        : { ...binding, whenAst },
+    ),
+  });
+  const coldest = threads.at(-1)!;
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${coldest.id}`);
+  const pill = (index: number) =>
+    document
+      .querySelector(
+        `[data-conversation-dock-row="${scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, threads[index]!.id))}"]`,
+      )!
+      .getBoundingClientRect();
+  const strip = () =>
+    document.querySelector("[data-conversation-dock-scroll]")!.getBoundingClientRect();
+  const fromMiddle = (index: number) =>
+    Math.abs(pill(index).left + pill(index).width / 2 - (strip().left + strip().width / 2));
+
+  await vi.waitFor(() => expect(fromMiddle(0)).toBeLessThan(2));
+  expect(fromMiddle(1)).toBeLessThan(fromMiddle(3));
+  expect(fromMiddle(3)).toBeLessThan(fromMiddle(9));
+  expect(pill(15).left).toBeGreaterThanOrEqual(strip().left);
+  expect(pill(15).right).toBeLessThanOrEqual(strip().right);
+
+  await userEvent.keyboard("{ControlOrMeta>}2{/ControlOrMeta}");
+  await vi.waitFor(() =>
+    expect(app.router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${threads[1]!.id}`),
+  );
+});
+
+it("Escape clears the dock's search, then closes it, and the search is offered again", async () => {
+  await page.viewport(1400, 900);
+  const threads = [threadWithHistory("alpha", 1), threadWithHistory("beta", 1)];
+  using _environment = installFakeEnvironment(threads);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${threads[0]!.id}`);
+  const open = page.getByRole("button", { name: "Search chats" });
+  await userEvent.click(open);
+  const field = page.getByRole("combobox", { name: "Search threads" });
+  await userEvent.fill(field, "beta");
+  await expect.element(page.getByRole("listbox", { name: "Thread search results" })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(field).toHaveValue("");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(field).not.toBeInTheDocument();
+  await userEvent.click(open);
+  await expect.element(page.getByRole("option", { name: "beta" })).toBeVisible();
 });

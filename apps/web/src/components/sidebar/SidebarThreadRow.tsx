@@ -172,6 +172,7 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import { visibleClock } from "~/lib/visibleClock";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { ConversationDockThreadPill } from "./ConversationDockPill";
+import type { DockStep } from "./conversationDockOrder";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
@@ -893,6 +894,8 @@ type SidebarThreadRowProps = {
   // "dock" is a pill in the conversation dock, rendered by ConversationDockThreadPill.
   // "outline" is a row under a thread group.
   variant: "card" | "slim" | "folder" | "folder-multiline" | "outline" | "dock";
+  dockStep?: DockStep | undefined;
+  dockHeat?: number | undefined;
   /** Outline rows: the last row ends the group's connector line. */
   lastInGroup?: boolean | undefined;
   /** The heading of this row's group is being dragged, and the row moves with it. */
@@ -1424,7 +1427,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           : variant !== "slim"
             ? cn(
                 titleWraps ? "line-clamp-2 break-words whitespace-normal" : "truncate",
-                shouldRecede
+                // The dock tints chats by age instead, and faded text would sink into the tint.
+                shouldRecede && variant !== "dock"
                   ? "text-sidebar-foreground/75 group-hover/sidebar-row:text-sidebar-foreground group-focus-visible/sidebar-row:text-sidebar-foreground"
                   : status === "failed" && !isUnread && !isWoke
                     ? "text-sidebar-foreground/95"
@@ -1901,12 +1905,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     return (
       <li
         data-thread-item={threadKey}
+        data-dock-step={props.dockStep}
+        data-dock-heat={props.dockHeat}
         {...sortableRootProps}
         {...(fileDropHandlers ?? {})}
-        className={cn(
-          "list-none [content-visibility:auto] [contain-intrinsic-size:auto_36px]",
-          sortable?.isDragging && "relative z-20",
-        )}
+        className={cn("list-none", sortable?.isDragging && "relative z-20")}
       >
         <ConversationDockThreadPill
           threadKey={threadKey}
@@ -1919,7 +1922,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           isSwept={props.sweepAction !== null}
           isDragging={sortable?.isDragging === true}
           isFileDragOver={isFileDragOver}
-          hasUnsentDraft={hasUnsentDraft}
           recedes={shouldRecede}
           settled={variantAction === "unsettle"}
           isWoke={isWoke}

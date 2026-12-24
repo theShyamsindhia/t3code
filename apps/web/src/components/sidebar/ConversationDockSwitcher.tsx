@@ -48,12 +48,19 @@ export function ConversationDockSwitcher(props: {
   getEntries: () => readonly DockSwitcherEntry[];
   activeKey: string | null;
   onSelect: (entry: DockSwitcherEntry) => void;
+  onPreviewingChange?: (previewing: boolean) => void;
 }) {
   const gt = useGT();
   const choice = useConversationDockSwitcher(props);
   const entry = choice?.entries[choice.index];
   const key = entry?.key;
-  const { listRef } = props;
+  const { listRef, onPreviewingChange } = props;
+  const previewing = choice !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the strip to stay put while a pill is lifted out of it
+  useLayoutEffect(() => {
+    onPreviewingChange?.(previewing);
+    return () => onPreviewingChange?.(false);
+  }, [onPreviewingChange, previewing]);
   const [anchor, setAnchor] = useState<{ key: string; row: HTMLElement } | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lifts the chosen pill DOM node into the top layer and lowers it again when the choice moves
   useLayoutEffect(() => {

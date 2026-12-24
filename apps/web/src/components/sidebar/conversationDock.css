@@ -61,6 +61,7 @@
 
 /* The row keeps its DOM identity; the top layer lets it rise beyond the scroll clip. */
 [data-conversation-dock-list] > [data-thread-item]:has([data-dock-preview-raised]) {
+  width: var(--dock-pill-width);
   height: var(--dock-pill-height);
 }
 
@@ -178,6 +179,7 @@
   display: contents;
 }
 [data-conversation-dock-scroll] {
+  --dock-strip-fade: 0.75rem;
   min-width: 0;
   height: 100%;
   flex: 1;
@@ -187,26 +189,118 @@
   overflow-y: hidden;
   overscroll-behavior: contain;
   scrollbar-width: none;
+  scroll-padding-inline: var(--dock-strip-fade);
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--dock-strip-fade) calc(100% - var(--dock-strip-fade)),
+    transparent
+  );
 }
+/* Pills are as wide as their contents, up to a limit that tightens away from the middle. */
 [data-conversation-dock-list] {
+  --dock-pill-max: 12rem;
   position: relative;
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  width: 100%;
+  gap: 0.125rem;
+  width: max-content;
+  min-width: 100%;
+  padding-inline: var(--dock-strip-fade);
+}
+[data-conversation-dock-list]:has(> [data-dock-step]) {
+  justify-content: center;
 }
 [data-conversation-dock-list] > [data-thread-item] {
-  flex: 0 0 calc((100% - 0.75rem) / 4);
-  min-width: 0;
-  content-visibility: visible;
+  flex: none;
+  max-width: var(--dock-pill-max);
 }
-@media (max-width: 1100px) {
-  [data-conversation-dock-list] > [data-thread-item] {
-    flex-basis: calc((100% - 0.25rem) / 2);
-  }
+[data-conversation-dock-list] > [data-dock-step="mid"] {
+  --dock-pill-max: 9.5rem;
+}
+[data-conversation-dock-list] > [data-dock-step="far"] {
+  --dock-pill-max: 7.5rem;
+}
+[data-conversation-dock-list] > [data-dock-step]:has(> [aria-current="page"]) {
+  --dock-pill-max: 12rem;
+}
+[data-dock-step="far"]
+  > [data-conversation-dock-row]:not(
+    :hover,
+    :focus-visible,
+    [aria-current="page"],
+    [data-dock-preview-raised]
+  ) {
+  opacity: 0.7;
+}
+/* Heat is a wash of the theme's accent over whatever state color the pill already has. */
+[data-conversation-dock] {
+  --dock-heat-color: var(--app-theme-accent, var(--primary));
+}
+[data-dock-heat="1"] {
+  --dock-heat: 5%;
+}
+[data-dock-heat="2"] {
+  --dock-heat: 9%;
+}
+[data-dock-heat="3"] {
+  --dock-heat: 14%;
+}
+[data-dock-heat="4"] {
+  --dock-heat: 20%;
+}
+[data-dock-heat="5"] {
+  --dock-heat: 28%;
+}
+[data-dock-heat] > [data-conversation-dock-row]:not([data-dock-preview-raised]) {
+  --dock-tint: color-mix(in oklab, var(--dock-heat-color) var(--dock-heat, 0%), transparent);
+  background-image: linear-gradient(var(--dock-tint), var(--dock-tint));
+}
+[data-dock-heat]
+  > [data-conversation-dock-row][aria-current="page"]:not(
+    :focus-visible,
+    [data-dock-preview-raised]
+  ) {
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--dock-heat-color) 65%, transparent);
+}
+/* Its own fill is often the accent already. */
+[data-dock-heat]:has(> [aria-current="page"]) {
+  --dock-heat: 12%;
+}
+
+/* The action shows over the pill's end, so a pill at rest reserves no room for it. */
+[data-conversation-dock-row]:is(
+    :hover:has(> [data-dock-pill-action]),
+    :has(> [data-dock-pill-action]:focus-visible)
+  )
+  > [data-dock-pill-content] {
+  mask-image: linear-gradient(to left, transparent 1.5rem, black 2.5rem);
+}
+[data-dock-preview-raised] > [data-dock-pill-content] {
+  mask-image: none;
+}
+[data-dock-preview-raised] > [data-dock-pill-action] {
+  display: none;
+}
+[data-conversation-dock-row] > [data-jump-hint] {
+  position: absolute;
+  inset-block: 0;
+  right: 0.25rem;
+  margin-block: auto;
+}
+
+/* An open chat that has gone cold waits at the near edge instead of scrolling out of sight. */
+[data-conversation-dock-list]:not([data-dock-measuring])
+  > [data-dock-step]:has(> [aria-current="page"]) {
+  position: sticky;
+  inset-inline: var(--dock-strip-fade);
+  z-index: 10;
+  border-radius: var(--control-radius);
+  background: var(--dock-strip-background, var(--sidebar));
 }
 
 [data-interface-style="sculpted"] [data-conversation-dock] {
+  --dock-strip-background: var(--background);
   --conversation-dock-row-height: 1.75rem;
   --conversation-dock-inset: 0.1875rem;
   --conversation-dock-curve-radius: calc(

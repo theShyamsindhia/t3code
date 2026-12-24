@@ -2,6 +2,9 @@ import { observeResize } from "~/lib/observeResize";
 
 const raisedPills = new WeakMap<HTMLElement, () => void>();
 
+const PREVIEW_MIN_WIDTH = 272;
+const WINDOW_MARGIN = 8;
+
 /** Lift the actual row out of the scroller's clip, keeping its place in the dock. */
 export function raiseConversationDockPill(row: HTMLElement) {
   raisedPills.get(row)?.();
@@ -17,14 +20,21 @@ export function raiseConversationDockPill(row: HTMLElement) {
     rect.height / 2,
   )}px`;
   slot.style.setProperty("--dock-pill-height", `${rect.height}px`);
+  slot.style.setProperty("--dock-pill-width", `${rect.width}px`);
   row.dataset.dockPreviewRaised = "";
   row.setAttribute("popover", "manual");
 
   const position = () => {
     const anchor = slot.getBoundingClientRect();
-    row.style.setProperty("--dock-preview-left", `${anchor.left}px`);
+    // A short pill opens a wider preview around itself.
+    const width = Math.max(anchor.width, PREVIEW_MIN_WIDTH);
+    const left = Math.min(
+      window.innerWidth - width - WINDOW_MARGIN,
+      Math.max(WINDOW_MARGIN, anchor.left + (anchor.width - width) / 2),
+    );
+    row.style.setProperty("--dock-preview-left", `${left}px`);
     row.style.setProperty("--dock-preview-bottom", `${window.innerHeight - anchor.bottom}px`);
-    row.style.setProperty("--dock-preview-width", `${anchor.width}px`);
+    row.style.setProperty("--dock-preview-width", `${width}px`);
     row.style.setProperty(
       "--dock-preview-body-height",
       `${Math.min(168, Math.max(0, anchor.top - 16))}px`,
@@ -39,12 +49,16 @@ export function raiseConversationDockPill(row: HTMLElement) {
     : row.animate(
         [
           {
+            left: `${rect.left}px`,
+            width: `${rect.width}px`,
             height: `${rect.height}px`,
             paddingTop: "0px",
             borderRadius: radius,
             transform: "translateY(0)",
           },
           {
+            left: expanded.left,
+            width: expanded.width,
             height: expanded.height,
             paddingTop: expanded.paddingTop,
             borderRadius: expanded.borderRadius,
@@ -62,6 +76,7 @@ export function raiseConversationDockPill(row: HTMLElement) {
     row.removeAttribute("popover");
     delete row.dataset.dockPreviewRaised;
     slot.style.removeProperty("--dock-pill-height");
+    slot.style.removeProperty("--dock-pill-width");
     for (const property of ["left", "bottom", "width", "body-height"]) {
       row.style.removeProperty(`--dock-preview-${property}`);
     }
@@ -81,6 +96,8 @@ export function raiseConversationDockPill(row: HTMLElement) {
     }
     const current = getComputedStyle(row);
     const from = {
+      left: current.left,
+      width: current.width,
       height: current.height,
       paddingTop: current.paddingTop,
       borderRadius: current.borderRadius,
@@ -91,6 +108,8 @@ export function raiseConversationDockPill(row: HTMLElement) {
       [
         from,
         {
+          left: `${slot.getBoundingClientRect().left}px`,
+          width: `${rect.width}px`,
           height: `${rect.height}px`,
           paddingTop: "0px",
           borderRadius: radius,

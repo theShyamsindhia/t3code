@@ -38,20 +38,36 @@ export function ConversationDockViews({
   );
 }
 
-/** Four compact chats share the strip; each view retains its own scroll position. */
+const RELEASE_DELAY_MS = 700;
+
 export function ConversationDockContent({
   fixedHeader,
   children,
   viewKey = "working",
   onReachEnd,
+  onHoldChange,
 }: ComponentProps<"div"> & {
   fixedHeader?: ReactNode;
   viewKey?: string;
   onReachEnd?: (() => void) | undefined;
+  /** True while the pointer or keyboard is on the strip, when its pills should not move. */
+  onHoldChange?: ((held: boolean) => void) | undefined;
 }) {
   const gt = useGT();
   const scrollRef = useRef<HTMLDivElement>(null);
   const positions = useRef(new Map<string, number>());
+  const releaseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hold = () => {
+    clearTimeout(releaseTimer.current);
+    onHoldChange?.(true);
+  };
+  // The strip is short, so a pointer slipping off it is not yet done with it.
+  const release = () => {
+    clearTimeout(releaseTimer.current);
+    releaseTimer.current = setTimeout(() => onHoldChange?.(false), RELEASE_DELAY_MS);
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the pending release timer on unmount
+  useEffect(() => () => clearTimeout(releaseTimer.current), []);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- restores the strip scroller's DOM scroll position for each view
   useLayoutEffect(() => {
     const node = scrollRef.current;
@@ -81,6 +97,14 @@ export function ConversationDockContent({
           tabIndex={0}
           role="region"
           aria-label={gt`Chat strip`}
+          onPointerEnter={hold}
+          onPointerLeave={release}
+          onFocus={(event) => {
+            if (event.target.matches(":focus-visible")) hold();
+          }}
+          onBlur={(event) => {
+            if (!event.currentTarget.matches(":hover")) release();
+          }}
           onScroll={(event) => {
             const node = event.currentTarget;
             positions.current.set(viewKey, node.scrollLeft);

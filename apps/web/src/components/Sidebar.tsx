@@ -328,6 +328,8 @@ import {
   type DockSwitcherEntry,
 } from "./sidebar/ConversationDockSwitcher";
 import { dockPreviewText } from "./sidebar/conversationDockPreview";
+import { useConversationDockMotion } from "./sidebar/useConversationDockMotion";
+import { useConversationDockOrder } from "./sidebar/useConversationDockOrder";
 import "./sidebar/conversationDock.css";
 import { ExternalSessionsDialog } from "./sidebar/ExternalSessionsDialog";
 
@@ -1578,23 +1580,28 @@ export default function Sidebar({
   });
 
   const setThreadGroups = useSetThreadGroups();
-  const { outlines, groupOutlines, groupOutlinesByGroup, toggleGroup, orderedThreadKeys } =
-    useSidebarOutlines({
-      // The dock has no group headings, so its chats stay ungrouped and a collapsed group hides none.
-      sections: dock
-        ? []
-        : [
-            ["pinned", pinnedThreads],
-            ["active", projectFolders === null ? activeThreads : []],
-            ["working", workingShelfExpanded ? visibleWorkingThreads : []],
-            ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
-            ["settled", settledShelfExpanded ? renderedSettledThreads : []],
-          ],
-      routeKey: routeRowThreadKey,
-      threadKeys: allOrderedThreadKeys,
-      settledThreads,
-      loadedThreads: threads,
-    });
+  const {
+    outlines,
+    groupOutlines,
+    groupOutlinesByGroup,
+    toggleGroup,
+    orderedThreadKeys: listedThreadKeys,
+  } = useSidebarOutlines({
+    // The dock has no group headings, so its chats stay ungrouped and a collapsed group hides none.
+    sections: dock
+      ? []
+      : [
+          ["pinned", pinnedThreads],
+          ["active", projectFolders === null ? activeThreads : []],
+          ["working", workingShelfExpanded ? visibleWorkingThreads : []],
+          ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
+          ["settled", settledShelfExpanded ? renderedSettledThreads : []],
+        ],
+    routeKey: routeRowThreadKey,
+    threadKeys: allOrderedThreadKeys,
+    settledThreads,
+    loadedThreads: threads,
+  });
   const pinnedByGroup = pinnedThreadsByGroup(threads);
   const groupPinTargets = (outline: Parameters<typeof SidebarThreadGroup>[0]["outline"]) =>
     threadGroupPinTargets(
@@ -1724,7 +1731,6 @@ export default function Sidebar({
     if (readActiveSearchResultIndex() !== index) highlightSearchResult(index, false);
   });
 
-  const orderedThreadKeysRef = useRef(orderedThreadKeys);
   // Read changing maps/sets through refs so streamed events preserve row callbacks.
   const threadByKeyRef = useRef(threadByKey);
   const settledThreadKeysRef = useRef(settledThreadKeys);
@@ -1740,13 +1746,29 @@ export default function Sidebar({
   // Search hides them, so they drop out while it is open.
   const listedDraftIds = showThreadList ? draftIds : EMPTY_DRAFT_IDS;
   const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
-  const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
+  const [dockHovered, setDockHovered] = useState(false);
+  const [dockPreviewing, setDockPreviewing] = useState(false);
+  const dockHeld =
+    dockHovered || dockPreviewing || dragState !== null || renamingThreadKey !== null;
+  const dockOrder = useConversationDockOrder({
+    enabled: dock && dockView === "working",
+    held: dockHeld,
+    threadKeys: listedThreadKeys,
+    threadByKey,
+    draftIds,
+  });
+  const orderedThreadKeys =
+    dockOrder === null ? listedThreadKeys : dockOrder.keys.filter((key) => threadByKey.has(key));
+  const orderedThreadKeysRef = useRef(orderedThreadKeys);
+  const orderedRowKeys = dockOrder?.keys ?? [...draftIdByRowKey.keys(), ...orderedThreadKeys];
+  // In the dock the first number is the warmest chat, not the leftmost.
+  const jumpRowKeys = dockOrder?.keysByWarmth ?? orderedRowKeys;
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
   const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
 
   const jumpLabelByKey = (() => {
     const mapping = new Map<string, string>();
-    for (const [index, rowKey] of orderedRowKeys.entries()) {
+    for (const [index, rowKey] of jumpRowKeys.entries()) {
       const jumpCommand = threadJumpCommandForIndex(index);
       if (!jumpCommand) break;
       const label = shortcutLabelForCommand(keybindings, jumpCommand);
@@ -1840,7 +1862,8 @@ export default function Sidebar({
   });
   const handleThreadSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-    if (event.key === "Escape" && !showThreadList) {
+    // With nothing typed, the dock's search popup closes itself.
+    if (event.key === "Escape" && !showThreadList && (!dock || isSearchingThreads)) {
       event.preventDefault();
       event.stopPropagation();
       if (isSearchingThreads) clearThreadSearch();
@@ -2151,20 +2174,31 @@ export default function Sidebar({
     };
   };
 
+  const arrangesDock = dockOrder !== null;
+  const dockViewKey = `${projectScopeKey ?? "all"}:${dockView}`;
   const dockActiveRowKey =
     routeDraftIdForRows === null ? routeRowThreadKey : `draft:${routeDraftIdForRows}`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the dock strip to the open chat, drafts included, after each route change
   useEffect(() => {
-    if (!dock || dockActiveRowKey === null) return;
+    if (!dock || arrangesDock || dockActiveRowKey === null) return;
     threadListRef.current
       ?.querySelector(`[data-conversation-dock-row="${globalThis.CSS.escape(dockActiveRowKey)}"]`)
       ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [dock, dockActiveRowKey]);
+  }, [arrangesDock, dock, dockActiveRowKey]);
+  useConversationDockMotion({
+    listRef: threadListRef,
+    keys: dockOrder?.keys ?? null,
+    centerKey: dockOrder?.centerKey ?? null,
+    held: dockHeld,
+    viewKey: dockViewKey,
+  });
 
   // Folder rows drag out to the composer or onto another project's folder. Folders own their
   // order, so nothing sorts in the list.
   const isContextDrag =
     projectFolders !== null ||
+    // Activity orders the dock, so its chats drag out but do not reorder.
+    arrangesDock ||
     dragState?.contextDrag === true ||
     dragState?.activeSection === "working";
   const dragTargetSection = isContextDrag ? null : (dragState?.targetSection ?? null);
@@ -2866,7 +2900,7 @@ export default function Sidebar({
           dock ? {} : { items: sidebarListItems, activationY: dragActivationY ?? null },
         );
   const handleThreadDragEnd = (event: DragEndEvent) => {
-    if (projectFolders !== null) return;
+    if (projectFolders !== null || arrangesDock) return;
     // dnd-kit publishes `over` in an effect, one commit behind the measured collisions.
     const overId = event.collisions?.[0]?.id ?? event.over?.id;
     const planned = overId === undefined ? null : planDrop(String(event.active.id), String(overId));
@@ -3796,7 +3830,7 @@ export default function Sidebar({
         return;
       }
       if (jumpIndex === null) return;
-      navigateToRowKey(orderedRowKeys[jumpIndex] ?? null);
+      navigateToRowKey(jumpRowKeys[jumpIndex] ?? null);
     };
     const onCaptureKeyDown = (event: KeyboardEvent) => onWindowKeyDown(event, true);
     const onBubbleKeyDown = (event: KeyboardEvent) => onWindowKeyDown(event, false);
@@ -3808,6 +3842,7 @@ export default function Sidebar({
     };
   }, [
     draftIdByRowKey,
+    jumpRowKeys,
     keybindings,
     navigateToDraft,
     navigateToThread,
@@ -3948,8 +3983,9 @@ export default function Sidebar({
     <Frame>
       {dock && sidebarOpen ? (
         <ConversationDockSwitcher
-          key={`${projectScopeKey ?? "all"}:${dockView}`}
+          key={dockViewKey}
           listRef={threadListRef}
+          onPreviewingChange={setDockPreviewing}
           activeKey={dockActiveRowKey}
           getEntries={() => {
             const entries: DockSwitcherEntry[] = [];
@@ -3995,6 +4031,13 @@ export default function Sidebar({
                   gt`No project`,
               });
             }
+            if (dockOrder !== null) {
+              const place = new Map(dockOrder.keys.map((key, index) => [key, index]));
+              entries.sort(
+                (left, right) =>
+                  (place.get(left.key) ?? Infinity) - (place.get(right.key) ?? Infinity),
+              );
+            }
             return entries;
           }}
           onSelect={(entry) => {
@@ -4024,7 +4067,8 @@ export default function Sidebar({
         ref={sidebarContentRef}
         {...(dock
           ? {
-              viewKey: `${projectScopeKey ?? "all"}:${dockView}`,
+              viewKey: dockViewKey,
+              onHoldChange: setDockHovered,
               onReachEnd:
                 dockView === "settled" && hiddenSettledCount > 0 && !olderSettledShelf.loading
                   ? () => {
@@ -4264,6 +4308,7 @@ export default function Sidebar({
                       const isCard =
                         section === "active" || section === "pinned" || section === "working";
                       const outline = outlines.get(threadKey);
+                      const dockStep = dockOrder?.steps.get(threadKey);
                       const rowVariant = dock
                         ? "dock"
                         : outline
@@ -4287,6 +4332,8 @@ export default function Sidebar({
                           }
                           thread={thread}
                           variant={rowVariant}
+                          dockStep={dockStep}
+                          dockHeat={dockOrder?.heat.get(threadKey)}
                           lastInGroup={
                             outline?.collapsed === true || outline?.members.at(-1) === thread
                           }
@@ -4384,27 +4431,55 @@ export default function Sidebar({
                     };
                     const from =
                       isContextDrag || draggedOutline ? null : (dragState?.activeSection ?? null);
-                    const items: ReactNode[] =
-                      dock && dockView !== "working"
-                        ? []
-                        : [
-                            <SidebarDraftBlock
-                              dock={dock}
-                              key="draft-sessions"
-                              draftIds={draftIds}
-                              routeDraftComposer={routeDraftComposer}
-                              terminalLabels={draftTerminalLabels}
-                              jumpLabelByDraftId={draftJumpLabelById}
-                              projectByKey={projectByKey}
-                              projectIconFallbacksByKey={projectIconFallbacksByKey}
-                              projectDisplayNameByKey={projectDisplayNameByKey}
-                              routeDraftId={routeDraftIdForRows}
-                              layout={rowLayout}
-                              onNavigateToDraft={navigateToDraft}
-                              onDraftContextMenu={handleDraftContextMenu}
-                              onFileDropDraft={handleFileDrop}
-                            />,
-                          ];
+                    if (dockOrder !== null) {
+                      return dockOrder.keys.map((key) => {
+                        const thread = threadByKey.get(key);
+                        if (thread) {
+                          return renderThreadRow(thread, sectionByThreadKey.get(key) ?? "active");
+                        }
+                        const draftId = draftIds.find((id) => `draft:${id}` === key);
+                        return draftId === undefined ? null : (
+                          <SidebarDraftBlock
+                            dock={dock}
+                            key={key}
+                            draftIds={[draftId]}
+                            dockStep={dockOrder.steps.get(key)}
+                            dockHeat={dockOrder.heat.get(key)}
+                            routeDraftComposer={routeDraftComposer}
+                            terminalLabels={draftTerminalLabels}
+                            jumpLabelByDraftId={draftJumpLabelById}
+                            projectByKey={projectByKey}
+                            projectIconFallbacksByKey={projectIconFallbacksByKey}
+                            projectDisplayNameByKey={projectDisplayNameByKey}
+                            routeDraftId={routeDraftIdForRows}
+                            layout={rowLayout}
+                            onNavigateToDraft={navigateToDraft}
+                            onDraftContextMenu={handleDraftContextMenu}
+                            onFileDropDraft={handleFileDrop}
+                          />
+                        );
+                      });
+                    }
+                    const items: ReactNode[] = dock
+                      ? []
+                      : [
+                          <SidebarDraftBlock
+                            dock={false}
+                            key="draft-sessions"
+                            draftIds={draftIds}
+                            routeDraftComposer={routeDraftComposer}
+                            terminalLabels={draftTerminalLabels}
+                            jumpLabelByDraftId={draftJumpLabelById}
+                            projectByKey={projectByKey}
+                            projectIconFallbacksByKey={projectIconFallbacksByKey}
+                            projectDisplayNameByKey={projectDisplayNameByKey}
+                            routeDraftId={routeDraftIdForRows}
+                            layout={rowLayout}
+                            onNavigateToDraft={navigateToDraft}
+                            onDraftContextMenu={handleDraftContextMenu}
+                            onFileDropDraft={handleFileDrop}
+                          />,
+                        ];
                     for (const item of sidebarListItems) {
                       if (item.kind === "group") {
                         const outline = groupOutlines.get(item.key);
