@@ -82,7 +82,7 @@ function columnControls(
 }
 
 /**
- * What the model trigger shows after the model name: the effort word (or bars, per the
+ * What the model trigger shows after the model name: the effort word (or bars, or nothing, per the
  * Appearance setting), a bolt for Fast, a workflow icon for Ultracode, and other traits such as a
  * context window.
  */
@@ -112,8 +112,10 @@ export function describeComposerEffort(
   );
   // The same reasoning control the column lists, wherever the agent put it among its options.
   const reasoning =
-    columnControls(visibility.selectDescriptors, visibility.booleanDescriptors).effort
-      ?.descriptor ?? null;
+    effortDisplay === "hidden"
+      ? null
+      : (columnControls(visibility.selectDescriptors, visibility.booleanDescriptors).effort
+          ?.descriptor ?? null);
   const ultrathink = visibility.ultrathinkPromptControlled && reasoning === primary;
   const glyph =
     reasoning?.type === "select"

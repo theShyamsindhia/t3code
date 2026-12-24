@@ -440,7 +440,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "effort-display",
     title: msg("Effort display"),
     to: "/settings/appearance",
-    searchTerms: [msg("reasoning effort thinking bars graph word label level composer")],
+    searchTerms: [msg("reasoning effort thinking bars graph word label level hide composer")],
   },
   {
     id: "math-rendering",

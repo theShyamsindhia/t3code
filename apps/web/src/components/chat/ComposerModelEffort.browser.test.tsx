@@ -125,6 +125,16 @@ it("draws an agent's reasoning as bars and keeps its mode out of the levels", as
   await expect.element(page.getByRole("menuitemradio")).not.toBeInTheDocument();
 });
 
+it("leaves the level to the picker and tooltip when effort is hidden", () => {
+  const hidden = describeComposerEffort(
+    traitsInput([], () => {}),
+    "hidden",
+    "sm",
+  );
+  expect(hidden.suffix).toBeNull();
+  expect(hidden.detail).toContain("Medium");
+});
+
 it("moves between effort and option rows with arrow keys in a thread pop-out", async () => {
   const popoutWindow = window.open("about:blank", "", "popup,width=480,height=320");
   if (popoutWindow === null) throw new Error("expected pop-out window to open");

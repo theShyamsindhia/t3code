@@ -91,6 +91,7 @@ const HTML_PREVIEW_WIDTH_LABELS: Record<HtmlPreviewWidth, string | Msg> = {
 const EFFORT_DISPLAY_LABELS: Record<EffortDisplay, string | Msg> = {
   label: msg({ context: "show effort as a word" })`Word`,
   bars: msg({ context: "show effort as bars" })`Bars`,
+  hidden: msg({ context: "do not show effort" })`Hidden`,
 };
 
 export function AppearanceSettingsPanel() {
@@ -427,7 +428,7 @@ export function AppearanceSettingsPanel() {
         <SidebarRowLayoutRow />
         <SettingsRow
           {...searchableSetting("effort-display")}
-          description={gt`Show reasoning effort in the composer as its name, such as High, or as bars.`}
+          description={gt`Show reasoning effort in the composer as its name, such as High, as bars, or only in the model picker.`}
           resetAction={
             settings.effortDisplay !== DEFAULT_UNIFIED_SETTINGS.effortDisplay ? (
               <SettingResetButton
@@ -443,7 +444,7 @@ export function AppearanceSettingsPanel() {
               <Select
                 value={settings.effortDisplay}
                 onValueChange={(value) => {
-                  if (value === "bars" || value === "label")
+                  if (value === "bars" || value === "label" || value === "hidden")
                     updateSettings({ effortDisplay: value });
                 }}
               >
@@ -453,6 +454,7 @@ export function AppearanceSettingsPanel() {
                 <SelectPopup align="end" alignItemWithTrigger={false}>
                   <SelectItem value="label">{gt`Word (default)`}</SelectItem>
                   <SelectItem value="bars">{m(EFFORT_DISPLAY_LABELS.bars)}</SelectItem>
+                  <SelectItem value="hidden">{m(EFFORT_DISPLAY_LABELS.hidden)}</SelectItem>
                 </SelectPopup>
               </Select>
             </div>
