@@ -1,5 +1,5 @@
 import * as Electron from "electron";
-import type { DesktopActivitySnapshot, DesktopActivityThread } from "@t3tools/contracts";
+import type { DesktopActivitySnapshot, DesktopActivityThread } from "@t3tools/contracts/ipc";
 import * as Effect from "effect/Effect";
 
 const labels: Record<DesktopActivityThread["status"], string> = {

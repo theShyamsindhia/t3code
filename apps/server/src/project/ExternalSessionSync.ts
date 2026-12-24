@@ -1,20 +1,18 @@
+import { CommandId, ProjectId, EventId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
-  ProjectId,
   ExternalSessionsError,
   externalSessionSource,
   externalSessionIdentity,
   type ExternalSessionCandidate,
   type ExternalSessionsInput,
-  DEFAULT_MODEL_BY_PROVIDER,
-  DEFAULT_MODEL,
-  ProviderDriverKind,
+  type AgentSessionImportSource,
+} from "@t3tools/contracts/agentSessions";
+import { DEFAULT_MODEL_BY_PROVIDER, DEFAULT_MODEL } from "@t3tools/contracts/model";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import {
   DEFAULT_RUNTIME_MODE,
   DEFAULT_PROVIDER_INTERACTION_MODE,
-  EventId,
-  ThreadId,
-  type AgentSessionImportSource,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerPolicy";
 import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
 import * as Semaphore from "effect/Semaphore";

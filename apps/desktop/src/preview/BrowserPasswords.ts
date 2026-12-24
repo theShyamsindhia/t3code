@@ -2,7 +2,7 @@ import type {
   BrowserPasswordList,
   BrowserPasswordImportResult,
   BrowserSignInResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/browserPasswords";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";

@@ -1,5 +1,5 @@
 import { isPasteAsTextShortcut } from "@t3tools/client-runtime/text-paste";
-import type { DesktopBridge } from "@t3tools/contracts";
+import type { DesktopBridge } from "@t3tools/contracts/ipc";
 
 import { focusedThreadPopout } from "../threadPopoutStore";
 

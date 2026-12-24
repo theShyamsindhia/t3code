@@ -1,13 +1,9 @@
-import type {
-  AssetCreateUrlResult,
-  AssetResource,
-  EnvironmentId,
-  PreviewOpenInput,
-  PreviewSessionSnapshot,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { AssetCreateUrlResult, AssetResource } from "@t3tools/contracts/assets";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { PreviewOpenInput, PreviewSessionSnapshot } from "@t3tools/contracts/preview";
 import { mediaFileReference } from "@t3tools/client-runtime/media-reference";
-import { DEFAULT_BROWSER_PROFILE_ID } from "@t3tools/contracts";
+import { DEFAULT_BROWSER_PROFILE_ID } from "@t3tools/contracts/browserProfile";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   type AtomCommandResult,
@@ -15,7 +11,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { resolveAssetUrl } from "~/assets/assetUrls";
 import { isPreviewAvailableFor, previewRuntimeFor } from "~/browser/previewRuntime";
@@ -29,6 +25,7 @@ import {
 import {
   rightPanelHostRef,
   selectSelectedRightPanelSurface,
+  startPanelOpen,
   useRightPanelStore,
 } from "~/rightPanelStore";
 import { previewBridge } from "~/components/preview/previewBridge";
@@ -73,6 +70,8 @@ interface OpenUrlInPreviewInput<E> {
   readonly openPreview: OpenPreviewMutation<E>;
   readonly profileId?: PreviewOpenInput["profileId"];
   readonly background?: boolean;
+  /** From `startPanelOpen`, when the open began before this call. */
+  readonly openPanel?: ReturnType<typeof startPanelOpen>;
 }
 
 // A second click can arrive before the first open RPC publishes its tab.
@@ -83,10 +82,14 @@ export async function openUrlInPreview<E>(
 ): Promise<AtomCommandResult<void, E | BrowserSettingsReadError>> {
   // Read before any await: a side chat pane that unmounts meanwhile drops its host mapping.
   const threadRef = rightPanelHostRef(input.threadRef);
-  if (!isLocalServerUrl(input.url)) return openUrlInPreviewOnce({ ...input, threadRef }, false);
+  // Start before the wait below, so a later page change is noticed.
+  const openPanel = input.openPanel ?? startPanelOpen();
+  if (!isLocalServerUrl(input.url)) {
+    return openUrlInPreviewOnce({ ...input, threadRef, openPanel }, false);
+  }
   const key = scopedThreadKey(threadRef);
   while (pendingLocalPreviews.has(key)) await pendingLocalPreviews.get(key);
-  const opening = openUrlInPreviewOnce({ ...input, threadRef }, true);
+  const opening = openUrlInPreviewOnce({ ...input, threadRef, openPanel }, true);
   pendingLocalPreviews.set(
     key,
     opening.then(
@@ -107,12 +110,13 @@ async function openUrlInPreviewOnce<E>(
   localServer: boolean,
 ): Promise<AtomCommandResult<void, E | BrowserSettingsReadError>> {
   const { threadRef } = input;
+  const openPanel = input.openPanel ?? startPanelOpen();
   const panelRevision = useRightPanelStore.getState().getUserActionRevision(threadRef);
   const showTab = (tabId: string) => {
     const panel = useRightPanelStore.getState();
     // A slow open must not replace a surface the user selected while waiting.
     if (!input.background && panel.getUserActionRevision(threadRef) === panelRevision) {
-      panel.openBrowser(threadRef, tabId);
+      openPanel(() => panel.openBrowser(threadRef, tabId));
     }
   };
   const defaults = await resolveBrowserDefaults().catch(
@@ -228,6 +232,7 @@ export async function openFileInPreview<AssetError, PreviewError>(input: {
     );
   }
   const hostRef = rightPanelHostRef(input.threadRef);
+  const openPanel = startPanelOpen();
   const insideWorkspace =
     mediaFileReference(input.filePath, input.workspaceRoot).relativePath !== undefined;
   const assetResult = await input.createAssetUrl({
@@ -251,7 +256,7 @@ export async function openFileInPreview<AssetError, PreviewError>(input: {
   }
   // Documents served by the local T3 server are independent tabs, not dev apps.
   return openUrlInPreviewOnce(
-    { threadRef: hostRef, url: assetUrl, openPreview: input.openPreview },
+    { threadRef: hostRef, url: assetUrl, openPreview: input.openPreview, openPanel },
     false,
   );
 }

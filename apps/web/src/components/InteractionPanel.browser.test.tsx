@@ -1,4 +1,4 @@
-import type { InteractionPresentation } from "@t3tools/contracts";
+import type { InteractionPresentation } from "@t3tools/contracts/interaction";
 import { expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../test/render";

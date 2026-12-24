@@ -1,4 +1,4 @@
-import type { DesktopGlassStyle } from "@t3tools/contracts";
+import type { DesktopGlassStyle } from "@t3tools/contracts/ipc";
 import type { BrowserWindow } from "electron";
 
 export interface MacosGlassView {

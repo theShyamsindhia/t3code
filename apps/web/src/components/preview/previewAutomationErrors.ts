@@ -1,5 +1,5 @@
+import { EnvironmentId, ThreadId, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   type PreviewAutomationHost,
   PreviewAutomationOperation,
   PreviewAutomationRecordingTransferError,
@@ -8,10 +8,8 @@ import {
   PreviewAutomationRecordingDeadlineExpiredError,
   type PreviewAutomationRequest,
   type PreviewAutomationResponse,
-  PreviewTabId,
-  ThreadId,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/previewAutomation";
+import { PreviewTabId } from "@t3tools/contracts/preview";
 import * as Schema from "effect/Schema";
 
 export interface PreviewAutomationOperationContext {

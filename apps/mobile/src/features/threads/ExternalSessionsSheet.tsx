@@ -1,9 +1,6 @@
-import {
-  type EnvironmentId,
-  type ExternalSessionCandidate,
-  type ThreadId,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ExternalSessionCandidate } from "@t3tools/contracts/agentSessions";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
 import { T, useGT } from "gt-react-native";
 import { useRef, useState } from "react";

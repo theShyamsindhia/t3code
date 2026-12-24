@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId, type DesktopActivitySnapshot } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { DesktopActivitySnapshot } from "@t3tools/contracts/ipc";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const native = vi.hoisted(() => {

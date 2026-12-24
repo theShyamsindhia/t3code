@@ -1,4 +1,7 @@
-import type { BrowserPasswordList, DesktopBrowserPasswords } from "@t3tools/contracts";
+import type {
+  BrowserPasswordList,
+  DesktopBrowserPasswords,
+} from "@t3tools/contracts/browserPasswords";
 import { T, useGT, Var } from "gt-react";
 import { KeyRound } from "lucide-react";
 import { useRef, useState } from "react";

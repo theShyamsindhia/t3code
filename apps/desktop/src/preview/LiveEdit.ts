@@ -1,5 +1,5 @@
 // oxlint-disable effecttsgo/global-date, effecttsgo/crypto-random-uuid -- This page preload runs outside the Effect runtime.
-import type { PickedElementPayload, PreviewAnnotationPayload } from "@t3tools/contracts";
+import type { PickedElementPayload, PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
 import { createLiveEditHistory, editableTextNode } from "./LiveEditHistory.ts";
 
 const styles = `

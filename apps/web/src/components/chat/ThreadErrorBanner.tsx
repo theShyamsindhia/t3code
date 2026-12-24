@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProviderFailureClass } from "@t3tools/contracts";
+import type { OrchestrationV2ProviderFailureClass } from "@t3tools/contracts/orchestrationV2";
 import { explainProviderConnectionError } from "@t3tools/client-runtime/provider-connection-error";
 import { ProviderConnectionErrorDetails } from "./ProviderConnectionErrorDetails";
 import {

@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
-import type { DesktopActivitySnapshot } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { DesktopActivitySnapshot } from "@t3tools/contracts/ipc";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT } from "gt-react";
 import { useEffect } from "react";
 

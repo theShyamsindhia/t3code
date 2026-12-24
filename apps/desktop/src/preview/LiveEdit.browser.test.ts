@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { startLiveEdit } from "./LiveEdit.ts";
 import { createLiveEditHistory, editableTextNode } from "./LiveEditHistory.ts";
-import type { PickedElementPayload } from "@t3tools/contracts";
+import type { PickedElementPayload } from "@t3tools/contracts/ipc";
 
 function inspectedPage(): Disposable {
   const page = document.createElement("div");

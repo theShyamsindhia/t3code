@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -17,6 +17,7 @@ import {
 } from "~/browser/openFileInPreview";
 import { isPreviewAvailableFor } from "~/browser/previewRuntime";
 import { recordVisitForThread } from "~/browserHistoryStore";
+import { startPanelOpen } from "~/rightPanelStore";
 
 const terminalLinkErrorContext = {
   environmentId: Schema.String,
@@ -49,6 +50,8 @@ interface OpenTerminalLinkInPreviewInput<E> {
 export async function openTerminalLinkInPreview<E>(
   input: OpenTerminalLinkInPreviewInput<E>,
 ): Promise<void> {
+  // Start before the saved preference loads, so a later page change is noticed.
+  const openPanel = startPanelOpen();
   if (
     input.forceBrowser ||
     !input.threadRef.threadId ||
@@ -74,7 +77,7 @@ export async function openTerminalLinkInPreview<E>(
     targetOrigin: new URL(input.url).origin,
   };
 
-  const result = await openUrlInPreview(input);
+  const result = await openUrlInPreview({ ...input, openPanel });
   if (result._tag === "Failure") {
     if (isAtomCommandInterrupted(result)) {
       return;

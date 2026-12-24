@@ -1,8 +1,5 @@
-import {
-  ChatWidgetPresentation,
-  InteractionPresentation,
-  type OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
+import { ChatWidgetPresentation, InteractionPresentation } from "@t3tools/contracts/interaction";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { resolveT3McpSummaryAction } from "@t3tools/shared/t3McpToolPresentation";

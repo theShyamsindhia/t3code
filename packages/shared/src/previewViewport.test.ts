@@ -1,5 +1,6 @@
-import { PreviewAutomationResizeInput, PreviewViewportSetting } from "@t3tools/contracts";
-import { Schema } from "effect";
+import { PreviewAutomationResizeInput } from "@t3tools/contracts/previewAutomation";
+import { PreviewViewportSetting } from "@t3tools/contracts/preview";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import { resolvePreviewViewport } from "./previewViewport.ts";

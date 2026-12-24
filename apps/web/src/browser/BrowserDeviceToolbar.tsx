@@ -3,7 +3,7 @@ import {
   PREVIEW_VIEWPORT_MAX_DIMENSION,
   PREVIEW_VIEWPORT_MIN_DIMENSION,
   type PreviewViewportSetting,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/preview";
 import {
   PREVIEW_VIEWPORT_PRESETS,
   PREVIEW_VIEWPORT_PRESET_GROUPS,
@@ -105,6 +105,8 @@ export function BrowserDeviceToolbar({
   };
 
   const applyCustomSize = () => {
+    // Disabling the focused input mid-commit blurs it; a second commit would undo the first's lock.
+    if (pending) return;
     if (!customValid || (customWidth === setting.width && customHeight === setting.height)) {
       setCustomSize(null);
       return;
@@ -160,9 +162,10 @@ export function BrowserDeviceToolbar({
     );
   };
 
+  const hasCustomSize =
+    customValid && (customWidth !== setting.width || customHeight !== setting.height);
+
   const rotate = () => {
-    const hasCustomSize =
-      customValid && (customWidth !== setting.width || customHeight !== setting.height);
     const source = hasCustomSize
       ? ({ _tag: "freeform", width: customWidth, height: customHeight } as const)
       : setting;
@@ -173,6 +176,13 @@ export function BrowserDeviceToolbar({
   };
 
   const toggleAspectRatio = () => {
+    if (aspectRatio === null && hasCustomSize) {
+      apply(
+        { _tag: "freeform", width: customWidth, height: customHeight },
+        customWidth / customHeight,
+      );
+      return;
+    }
     onAspectRatioChange(aspectRatio === null ? customWidth / customHeight : null);
   };
 
@@ -277,6 +287,7 @@ export function BrowserDeviceToolbar({
           aria-invalid={!customValid}
           className={width >= 360 ? "w-14" : "w-13"}
         />
+        <button type="submit" tabIndex={-1} aria-hidden className="sr-only" />
       </form>
 
       <SharedTooltipTrigger

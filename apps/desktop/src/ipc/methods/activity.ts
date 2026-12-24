@@ -1,4 +1,4 @@
-import { DesktopActivitySnapshot } from "@t3tools/contracts";
+import { DesktopActivitySnapshot } from "@t3tools/contracts/ipc";
 import { Platform as HostProcessPlatform } from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

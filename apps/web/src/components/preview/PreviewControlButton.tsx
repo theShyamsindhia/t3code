@@ -1,4 +1,4 @@
-import type { PreviewAutomationControl } from "@t3tools/contracts";
+import type { PreviewAutomationControl } from "@t3tools/contracts/previewAutomation";
 import { useGT } from "gt-react";
 import { Hand, Play } from "lucide-react";
 import { useState } from "react";

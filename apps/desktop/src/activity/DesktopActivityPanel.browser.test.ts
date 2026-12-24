@@ -1,4 +1,4 @@
-import type { DesktopActivitySnapshot, DesktopActivityThread } from "@t3tools/contracts";
+import type { DesktopActivitySnapshot, DesktopActivityThread } from "@t3tools/contracts/ipc";
 import { expect, it, vi } from "vite-plus/test";
 
 // The module also holds the main-process panel; only its HTML renderer runs here.

@@ -1,4 +1,7 @@
-import { type ChatWidgetPresentation, type InteractionPresentation } from "@t3tools/contracts";
+import type {
+  ChatWidgetPresentation,
+  InteractionPresentation,
+} from "@t3tools/contracts/interaction";
 import * as Effect from "effect/Effect";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import { readCaller, assertLiveCaller } from "./threadAccess.ts";

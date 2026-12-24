@@ -1,10 +1,6 @@
-import {
-  externalSessionSource,
-  WS_METHODS,
-  type EnvironmentId,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { externalSessionSource } from "@t3tools/contracts/agentSessions";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
 import { useNavigation, StackActions } from "@react-navigation/native";
 import { T, useGT, Var } from "gt-react-native";

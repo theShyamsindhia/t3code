@@ -1,6 +1,6 @@
 import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { ChatWidgetPresentation } from "@t3tools/contracts";
+import type { ChatWidgetPresentation } from "@t3tools/contracts/interaction";
 import { Ellipsis } from "lucide-react";
 import { Button, InlineButton } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";

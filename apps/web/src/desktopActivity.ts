@@ -1,11 +1,8 @@
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentShellState } from "@t3tools/client-runtime/state/shell";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
-import type {
-  DesktopActivitySnapshot,
-  DesktopActivityThread,
-  EnvironmentId,
-} from "@t3tools/contracts";
+import type { DesktopActivitySnapshot, DesktopActivityThread } from "@t3tools/contracts/ipc";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 
 /** A small status projection; no messages, prompts, or per-token progress cross IPC. */

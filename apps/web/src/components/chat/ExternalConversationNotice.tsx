@@ -1,9 +1,5 @@
-import {
-  externalSessionSource,
-  type EnvironmentId,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { externalSessionSource } from "@t3tools/contracts/agentSessions";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
 import { useRef, useState } from "react";

@@ -1,14 +1,12 @@
-import {
-  AuthPreviewOperateScope,
-  type BrowserLinkTarget,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthPreviewOperateScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { BrowserLinkTarget } from "@t3tools/contracts/settings";
 import { isLoopbackHost, normalizePreviewUrl } from "@t3tools/shared/preview";
 
 import { ensureClientSettingsHydrated, getClientSettings } from "~/hooks/useSettings";
 import { readEnvironmentScope } from "~/state/session";
 import { isPreviewAvailableFor } from "./previewRuntime";
-import { isWebUrl } from "./webUrl";
+import { isWebUrl } from "@t3tools/shared/url";
 
 export interface ResolveLinkTargetInput {
   readonly url: string;

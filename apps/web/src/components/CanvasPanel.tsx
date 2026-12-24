@@ -2,7 +2,7 @@ import { T, useGT } from "gt-react";
 import { PaintbrushIcon } from "lucide-react";
 import { chatWidgetPresentation } from "@t3tools/client-runtime/interaction";
 import { isCompleteTurnItemRow } from "@t3tools/client-runtime/state/threads";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useQuietThreadVisibleTurnItems } from "../state/entities";
 import { ChatWidget } from "./chat/ChatWidget";
 

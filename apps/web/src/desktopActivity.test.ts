@@ -1,10 +1,5 @@
-import {
-  EnvironmentId,
-  RunId,
-  RuntimeRequestId,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+import { EnvironmentId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import { EMPTY_SHELL_STATE } from "@t3tools/client-runtime/state/shell";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";

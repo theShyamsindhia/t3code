@@ -10,7 +10,8 @@ import {
   type InteractionDraft,
 } from "@t3tools/client-runtime/interaction";
 import { isCompleteTurnItemRow } from "@t3tools/client-runtime/state/threads";
-import type { InteractionPresentation, ScopedThreadRef } from "@t3tools/contracts";
+import type { InteractionPresentation } from "@t3tools/contracts/interaction";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useRightPanelStore } from "../rightPanelStore";
 import { useQuietThreadVisibleTurnItems } from "../state/entities";
 import { Button, InlineButton } from "./ui/button";

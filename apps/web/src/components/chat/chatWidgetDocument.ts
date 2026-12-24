@@ -1,4 +1,4 @@
-import type { ChatWidgetPresentation } from "@t3tools/contracts";
+import type { ChatWidgetPresentation } from "@t3tools/contracts/interaction";
 
 export const WIDGET_REPLY_LIMIT = 4000;
 export function readWidgetReply(value: unknown): string | null {

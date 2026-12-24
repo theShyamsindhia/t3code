@@ -1,4 +1,4 @@
-import type { BrowserSignInResult } from "@t3tools/contracts";
+import type { BrowserSignInResult } from "@t3tools/contracts/browserPasswords";
 
 /** Runs in an isolated world. Keep all helpers inside this function. */
 export function fillSavedLogin(input: {

@@ -1,8 +1,5 @@
-import {
-  type EnvironmentId,
-  type ExternalSessionCandidate,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ExternalSessionCandidate } from "@t3tools/contracts/agentSessions";
 import { T, useGT, Var } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
 import { useRef, useState } from "react";
