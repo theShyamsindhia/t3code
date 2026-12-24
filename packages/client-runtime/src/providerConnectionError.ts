@@ -1,12 +1,12 @@
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 /** Translate this known Codex routing error without guessing the cause of other failures. */
 export function explainProviderConnectionError(
   message: string,
   status: OrchestrationV2TurnItem["status"] = "failed",
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): { label: string; detail: string } | null {
   if (!/\bworkspace routing discovery (?:failed|timed out)\b/iu.test(message)) return null;
 

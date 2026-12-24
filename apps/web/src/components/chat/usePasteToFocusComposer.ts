@@ -1,8 +1,10 @@
-import { pasteTextToFocusComposer } from "./composerFocusRedirect";
+import { shouldPasteToFocusComposer } from "./composerFocusRedirect";
 import { useEffect } from "react";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { getTerminalFocusOwner } from "../../lib/terminalFocus";
 import { isInSideChatPane } from "../../lib/sideChatPane";
+import { isPreviewFocused } from "../../lib/previewFocus";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 import type { ThreadId } from "@t3tools/contracts";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 /**
@@ -14,24 +16,24 @@ export function usePasteToFocusComposer(
   activeThreadId: ThreadId | null,
   composerRef: ComposerHandleRef,
 ) {
+  const view = useOwnerWindow();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- attaches a window paste capture listener that routes stray pastes into the composer
   useEffect(() => {
     if (!activeThreadId) return;
     const handler = (event: ClipboardEvent) => {
-      if (isCommandPaletteOpen() || isInSideChatPane(event.target)) return;
-      if (getTerminalFocusOwner() !== null) return;
+      if (isCommandPaletteOpen(view) || isInSideChatPane(event.target)) return;
+      if (getTerminalFocusOwner(view.document) !== null || isPreviewFocused(view.document)) return;
       if (composerRef.current?.isModelPickerOpen()) return;
-      const text = pasteTextToFocusComposer(event);
       const clipboardData = event.clipboardData;
-      if (text === null || clipboardData === null) return;
+      if (clipboardData === null || !shouldPasteToFocusComposer(event)) return;
       if (composerRef.current?.pasteTextAtEnd(clipboardData, { bypassAutoAttachment: false })) {
         event.preventDefault();
         event.stopPropagation();
       }
     };
-    window.addEventListener("paste", handler, true);
+    view.addEventListener("paste", handler, true);
     return () => {
-      window.removeEventListener("paste", handler, true);
+      view.removeEventListener("paste", handler, true);
     };
-  }, [activeThreadId, composerRef]);
+  }, [activeThreadId, composerRef, view]);
 }

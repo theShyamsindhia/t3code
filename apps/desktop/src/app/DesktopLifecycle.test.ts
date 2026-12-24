@@ -42,7 +42,7 @@ function layerElectronApp(
     systemLocale: Effect.succeed("en-US"),
     preferredSystemLanguages: Effect.succeed(["en-US"]),
     whenReady: Effect.void,
-    requestSingleInstanceLock: Effect.succeed(true),
+    requestSingleInstanceLock: () => Effect.succeed(true),
     quit,
     exit,
     relaunch,
@@ -108,6 +108,7 @@ function layerDesktopWindow(
     zoomMain: () => Effect.void,
     allowThreadPopout: () => Effect.void,
     revealThreadPopout: () => Effect.void,
+    threadPopout: () => Effect.succeedNone,
     runMainContentsCommand: () => Effect.void,
     syncAppearance: Effect.void,
   });
@@ -165,6 +166,7 @@ describe("DesktopLifecycle", () => {
 
           const state = yield* DesktopState.DesktopState;
           assert.isTrue(yield* Ref.get(state.quitting));
+          assert.isFalse(yield* Ref.get(state.quitClosedWindows));
         }),
       ).pipe(Effect.provide(layer));
     },
@@ -227,6 +229,7 @@ describe("DesktopLifecycle", () => {
           yield* Deferred.await(quitRequested);
 
           assert.deepEqual(eventsBeforeCleanup, ["flush", "destroy", "request"]);
+          assert.isTrue(yield* Ref.get((yield* DesktopState.DesktopState).quitClosedWindows));
           assert.deepEqual(events, ["flush", "destroy", "request", "quit"]);
         }),
       ).pipe(Effect.provide(layer));

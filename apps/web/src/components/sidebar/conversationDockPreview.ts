@@ -5,9 +5,9 @@ import type {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export function dockPreviewText(text: string): string {
   const plain = text
@@ -78,7 +78,7 @@ export function conversationDockPreview(
     | "pendingBackgroundTasks"
   >,
   projection: Pick<OrchestrationV2ThreadProjection, "visibleTurnItems"> | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { label: string; text: string } {
   const runId = shell.activeRunId ?? shell.latestRunId;
   const items = (projection?.visibleTurnItems ?? [])

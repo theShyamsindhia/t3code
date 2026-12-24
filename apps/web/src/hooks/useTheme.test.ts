@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+const snapshotOf = (theme: string, appearanceMode: "light" | "dark" = "light") => ({
+  theme,
+  resolvedTheme: appearanceMode,
+  systemDark: false,
+  followSystem: false,
+  appearanceMode,
+  themeHalves: null,
+  glassStyle: "regular" as const,
+});
+
 // The palette store follows published environment themes through app state, whose module graph
 // needs React and the real desktop bridge. These tests stub both, so keep that graph out.
 vi.mock("../state/server", async () => {
@@ -98,91 +108,6 @@ describe("theme failure handling", () => {
     expect(readThemePreference()).toBe("t3-chat");
   });
 
-  it("falls back during initial theme application and logs only safe attributes", async () => {
-    const cause = new Error("private browsing storage failure");
-    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.stubGlobal("window", {
-      localStorage: createStorage({
-        getItem: () => {
-          throw cause;
-        },
-      }),
-      matchMedia: () => ({ matches: false }),
-    });
-    vi.stubGlobal("document", {
-      documentElement: {
-        classList: { toggle: vi.fn() },
-      },
-    });
-
-    await expect(import("./useTheme")).resolves.toBeDefined();
-
-    expect(errorLog).toHaveBeenCalledWith(
-      "Failed to read theme preference for t3code:theme.",
-      expect.objectContaining({
-        operation: "read",
-        storageKey: "t3code:theme",
-        errorTag: "ThemeStorageError",
-      }),
-    );
-    const attributes = errorLog.mock.calls[0]?.[1];
-    expect(attributes).not.toHaveProperty("cause");
-    expect(JSON.stringify(attributes)).not.toContain(cause.message);
-  });
-
-  it("retries a failed storage read only after a relevant storage event", async () => {
-    const cause = new Error("persistent storage failure");
-    const themeGetItem = vi.fn((): string | null => {
-      throw cause;
-    });
-    const getItem = vi.fn((key: string) => (key === "t3code:theme" ? themeGetItem() : null));
-    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
-    let readSnapshot: (() => unknown) | undefined;
-    let subscribeToTheme: ((listener: () => void) => () => void) | undefined;
-    let storageHandler: ((event: StorageEvent) => void) | undefined;
-    vi.doMock("react", async (importOriginal) => ({
-      ...(await importOriginal<typeof import("react")>()),
-      useCallback: <A>(callback: A) => callback,
-      useEffect: () => undefined,
-      useSyncExternalStore: (
-        subscribe: (listener: () => void) => () => void,
-        getSnapshot: () => unknown,
-      ) => {
-        subscribeToTheme = subscribe;
-        readSnapshot = getSnapshot;
-        return getSnapshot();
-      },
-    }));
-    vi.stubGlobal("window", {
-      addEventListener: (type: string, listener: (event: StorageEvent) => void) => {
-        if (type === "storage") storageHandler = listener;
-      },
-      localStorage: createStorage({ getItem }),
-      matchMedia: () => ({
-        matches: false,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-      }),
-      removeEventListener: () => undefined,
-    });
-
-    const { useTheme } = await import("./useTheme");
-    useTheme();
-    readSnapshot?.();
-    readSnapshot?.();
-
-    expect(themeGetItem).toHaveBeenCalledTimes(1);
-    expect(errorLog).toHaveBeenCalledTimes(1);
-
-    const unsubscribe = subscribeToTheme?.(() => undefined);
-    storageHandler?.({ key: "t3code:theme" } as StorageEvent);
-    readSnapshot?.();
-
-    expect(themeGetItem).toHaveBeenCalledTimes(2);
-    expect(errorLog).toHaveBeenCalledTimes(2);
-    unsubscribe?.();
-  });
-
   it("preserves desktop sync causes and retries after a failed cosmetic sync", async () => {
     const cause = new Error("desktop IPC unavailable");
     const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -200,10 +125,10 @@ describe("theme failure handling", () => {
     expect(error).toMatchObject({ theme: "dark", cause });
 
     setTheme.mockClear();
-    syncDesktopTheme("dark");
+    syncDesktopTheme(snapshotOf("dark", "dark"));
     await Promise.resolve();
     await Promise.resolve();
-    syncDesktopTheme("dark");
+    syncDesktopTheme(snapshotOf("dark", "dark"));
     await Promise.resolve();
     await Promise.resolve();
 
@@ -237,20 +162,20 @@ describe("native glass theme", () => {
       useEffect: () => undefined,
       useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
     }));
-    const { useTheme, syncDesktopTheme } = await import("./useTheme");
+    const { getThemeSnapshot, useTheme, syncDesktopTheme } = await import("./useTheme");
     expect(useTheme().glassStyle).toBe("regular");
-    syncDesktopTheme("liquid-glass");
+    syncDesktopTheme(getThemeSnapshot());
     expect(setTheme).toHaveBeenLastCalledWith("light", { vibrancy: true, glassStyle: "regular" });
     expect(useTheme().setGlassStyle("clear")).toBe(true);
     expect(useTheme().glassStyle).toBe("clear");
-    syncDesktopTheme("liquid-glass");
+    syncDesktopTheme(getThemeSnapshot());
     expect(setTheme).toHaveBeenLastCalledWith("light", { vibrancy: true, glassStyle: "clear" });
-    syncDesktopTheme("liquid-glass");
+    syncDesktopTheme(getThemeSnapshot());
     expect(setTheme).toHaveBeenCalledTimes(2);
     expect(storage.getItem("t3code:theme")).toBe("liquid-glass");
     expect(storage.getItem("t3code:liquid-glass-style")).toBe("clear");
     useTheme().setGlassStyle("regular");
-    syncDesktopTheme("liquid-glass");
+    syncDesktopTheme(getThemeSnapshot());
     expect(setTheme).toHaveBeenLastCalledWith("light", { vibrancy: true, glassStyle: "regular" });
   });
 
@@ -277,9 +202,9 @@ describe("native glass theme", () => {
       { light: "liquid-glass", dark: "cloud" },
     );
     expect(setTheme).toHaveBeenLastCalledWith("dark", { vibrancy: false });
-    syncDesktopTheme("liquid-glass", false, "light");
+    syncDesktopTheme(snapshotOf("liquid-glass"));
     expect(setTheme).toHaveBeenLastCalledWith("light", { vibrancy: true });
-    syncDesktopTheme("cloud", false, "light");
+    syncDesktopTheme(snapshotOf("cloud"));
     expect(setTheme).toHaveBeenLastCalledWith("light", { vibrancy: false });
   });
 

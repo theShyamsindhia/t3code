@@ -35,8 +35,8 @@ export function buildDesktopActivitySnapshot(
         continue;
       const thread = presentThreadShell(environmentId, raw);
       let status = resolveThreadListStatus(thread);
-      // The panel has no guest-request row; a waiting guest needs the owner like a question does.
-      if (status === "request") status = "input";
+      // The panel has no row for guest requests or sign-ins; both need the owner like a question does.
+      if (status === "request" || status === "action") status = "input";
       if (status === "preparing") status = "working";
       // A thread waiting on its connection has no live status to report, like an unavailable environment.
       if (status === "connecting" || status === "offline" || status === "reconnecting") continue;

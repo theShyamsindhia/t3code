@@ -2,11 +2,10 @@ import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import type { DesktopActivitySnapshot } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
-import { msg } from "gt-react";
+import { useGT } from "gt-react";
 import { useEffect } from "react";
 
 import { buildDesktopActivitySnapshot } from "../../desktopActivity";
-import { m } from "../../i18n/messages";
 import { environmentPresentations, environmentSummaries } from "../../state/presentation";
 import { environmentShell } from "../../state/shell";
 
@@ -17,8 +16,7 @@ const activityAtom = Atom.make((get) =>
       get(environmentSummaries.environmentIdsAtom).map((environmentId) => ({
         environmentId,
         label:
-          get(environmentPresentations.presentationAtom(environmentId))?.entry.target.label ??
-          m(msg("Environment")),
+          get(environmentPresentations.presentationAtom(environmentId))?.entry.target.label ?? "",
         shell: get(environmentShell.stateValueAtom(environmentId)),
       })),
     ),
@@ -28,11 +26,16 @@ const activityAtom = Atom.make((get) =>
 export function DesktopActivityCoordinator() {
   const snapshot = useAtomValue(activityAtom);
   const navigate = useNavigate();
+  const gt = useGT();
+  const unnamedEnvironment = gt`Environment`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the activity snapshot to the native macOS activity panel and Dock menu
   useEffect(() => {
     const value: DesktopActivitySnapshot = JSON.parse(snapshot);
-    void window.desktopBridge?.setActivitySnapshot?.(value).catch(() => undefined);
-  }, [snapshot]);
+    const threads = value.threads.map((thread) =>
+      thread.environment === "" ? { ...thread, environment: unnamedEnvironment } : thread,
+    );
+    void window.desktopBridge?.setActivitySnapshot?.({ ...value, threads }).catch(() => undefined);
+  }, [snapshot, unnamedEnvironment]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for thread picks from the native activity panel while mounted
   useEffect(() => {
     const unsubscribe = window.desktopBridge?.onActivityOpenThread?.((params) => {

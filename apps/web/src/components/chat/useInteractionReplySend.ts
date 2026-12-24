@@ -1,4 +1,4 @@
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -14,7 +14,6 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { Dispatch, SetStateAction } from "react";
-import { m } from "~/i18n/messages";
 import { newMessageId } from "~/lib/utils";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import { readEnvironmentScope } from "../../state/session";
@@ -53,6 +52,7 @@ interface InteractionReplySendInput {
 
 /** Sends a shared-space or widget reply as the next turn on this thread. Resolves whether it started. */
 export function useInteractionReplySend(input: InteractionReplySendInput) {
+  const resolveMessage = useMessages();
   const {
     environmentId,
     routeThreadKey,
@@ -162,7 +162,7 @@ export function useInteractionReplySend(input: InteractionReplySendInput) {
       const error = squashAtomCommandFailure(failure);
       setThreadError(
         threadIdForSend,
-        error instanceof Error ? error.message : m(msg("Failed to send the reply.")),
+        error instanceof Error ? error.message : resolveMessage(msg("Failed to send the reply.")),
       );
     }
     return false;

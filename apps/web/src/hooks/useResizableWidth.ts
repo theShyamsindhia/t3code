@@ -1,11 +1,12 @@
 import * as Schema from "effect/Schema";
 import { type PointerEvent as ReactPointerEvent, useLayoutEffect, useState } from "react";
 
-import { getLocalStorageItem, setLocalStorageItem } from "./useLocalStorage";
+import { useLocalStorage, writeLocalStorageValue } from "./useLocalStorage";
 import { useResizeDrag } from "./useResizeDrag";
 import { useStableCallback } from "./useStableCallback";
 
-const WidthSchema = Schema.Finite;
+// Null while no width is saved, so an unsaved width survives a responsive default changing.
+const StoredWidthSchema = Schema.NullOr(Schema.Finite);
 
 /** The host must size itself from this custom property. */
 export const RESIZABLE_WIDTH_PROPERTY = "--resizable-width";
@@ -47,48 +48,36 @@ export function useResizableWidth(options: UseResizableWidthOptions): {
     return Math.max(minWidth, Math.min(maxWidth, value));
   };
 
-  const readWidth = (): number | null => {
-    if (typeof window === "undefined") return null;
-    try {
-      return getLocalStorageItem(storageKey, WidthSchema);
-    } catch (error) {
-      console.error("Could not read persisted panel width.", error);
-      return null;
-    }
-  };
-  const [widthState, setWidthState] = useState(() => ({
-    storageKey,
-    width: readWidth(),
-    rowWidth,
-  }));
-  if (widthState.storageKey !== storageKey) {
-    setWidthState({ storageKey, width: readWidth(), rowWidth });
-  } else if (widthState.rowWidth !== rowWidth) {
-    // The unclamped width keeps the shift reversible: reopening the sidebar
-    // after a clamp restores the same split.
-    setWidthState({
-      storageKey,
-      width:
-        rowWidth !== undefined && widthState.rowWidth !== undefined
-          ? (widthState.width ?? defaultWidth) + rowWidth - widthState.rowWidth
-          : widthState.width,
+  // Panels that share a key follow each other's drags, in this tab and in others.
+  const [storedWidth] = useLocalStorage(storageKey, null, StoredWidthSchema);
+  const [rowState, setRowState] = useState({ storageKey, storedWidth, rowWidth, shift: 0 });
+  if (rowState.storageKey !== storageKey || rowState.storedWidth !== storedWidth) {
+    setRowState({ storageKey, storedWidth, rowWidth, shift: 0 });
+  } else if (rowState.rowWidth !== rowWidth) {
+    // The unclamped shift stays reversible: reopening the sidebar after a clamp restores the
+    // same split.
+    setRowState({
+      ...rowState,
       rowWidth,
+      shift:
+        rowWidth !== undefined && rowState.rowWidth !== undefined
+          ? rowState.shift + rowWidth - rowState.rowWidth
+          : rowState.shift,
     });
   }
-
-  const clampedWidth = clamp(widthState.width ?? defaultWidth);
+  const clampedWidth = clamp((storedWidth ?? defaultWidth) + rowState.shift);
   const restoreWidth = useStableCallback((host: HTMLElement | null) => {
     host?.style.setProperty(RESIZABLE_WIDTH_PROPERTY, `${clampedWidth}px`);
   });
+  const currentStorageKey = useStableCallback(() => storageKey);
 
   const commitWidth = (nextStorageKey: string, nextWidth: number) => {
-    // Resizing remains usable for this session when browser storage is unavailable.
-    setWidthState((current) => ({ ...current, storageKey: nextStorageKey, width: nextWidth }));
-    try {
-      setLocalStorageItem(nextStorageKey, nextWidth, WidthSchema);
-    } catch (error) {
-      console.error("Could not persist panel width.", error);
-    }
+    // A committed width already includes the row's shift, even when it equals the stored one.
+    setRowState((current) => ({ ...current, shift: 0 }));
+    // A width storage rejects still applies for this session.
+    writeLocalStorageValue(nextStorageKey, nextWidth, null, StoredWidthSchema, {
+      keepRejected: true,
+    });
   };
 
   const drag = useResizeDrag<HTMLElement>((event) => {
@@ -109,7 +98,7 @@ export function useResizableWidth(options: UseResizableWidthOptions): {
       },
       finish(finalWidth, moved) {
         if (moved) commitWidth(startStorageKey, finalWidth);
-        else restoreWidth(host);
+        if (!moved || currentStorageKey() !== startStorageKey) restoreWidth(host);
       },
       cleanup(committed) {
         host?.style.removeProperty("transition-property");

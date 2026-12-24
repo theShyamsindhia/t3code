@@ -33,7 +33,7 @@ const shell = (threads: readonly OrchestrationV2ThreadShell[] = [running]) => ({
     threads,
     archivedThreads: [],
   }),
-  error: Option.none<string>(),
+  error: Option.none(),
 });
 
 describe("desktop activity projection", () => {

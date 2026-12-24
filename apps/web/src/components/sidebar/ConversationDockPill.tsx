@@ -46,7 +46,7 @@ interface ConversationDockThreadPillProps {
   readonly isWoke: boolean;
   readonly project: ProjectFaviconProject | null;
   readonly status: { readonly label: string; readonly className: string } | null;
-  readonly snoozeWakeLabel: string | null;
+  readonly snoozeWakeLabel: ReactNode;
   /** Null when the thread's environment cannot run the action. */
   readonly action: ConversationDockPillAction | null;
   readonly title: ReactNode;

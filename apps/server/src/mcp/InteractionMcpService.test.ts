@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as DateTime from "effect/DateTime";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
-import { v2PullRequestThread } from "../orchestration-v2/testkit/pullRequestFixtures.ts";
+import { v2PullRequestThread } from "../../testkit/PullRequestFixtures.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import { present, presentWidget } from "./InteractionMcpService.ts";
 
