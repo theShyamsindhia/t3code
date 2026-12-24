@@ -32,6 +32,7 @@ async function renderLauncher(
       pullRequestsAvailable
       deviceAvailable
       canvasAvailable
+      subagentsAvailable={false}
       sideChatAvailable={false}
       sideChatDisabledReason={null}
       {...overrides}

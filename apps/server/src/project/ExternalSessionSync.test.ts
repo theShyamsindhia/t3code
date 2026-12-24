@@ -128,7 +128,9 @@ const fixture = Effect.gen(function* () {
         store
           .getThreadRecords(id, fields)
           .pipe(
-            Effect.mapError(() => new Orchestrator.OrchestratorProjectionError({ threadId: id })),
+            Effect.mapError(
+              (cause) => new Orchestrator.OrchestratorProjectionError({ threadId: id, cause }),
+            ),
           ),
       dispatch: (command) =>
         Effect.gen(function* () {

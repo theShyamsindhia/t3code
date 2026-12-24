@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Encrypts an isolated fixture with a native cipher.
+// oxlint-disable effecttsgo/node-builtin-import -- Encrypts an isolated fixture with a native cipher.
 import * as NodeCrypto from "node:crypto";
 import * as NodeCryptoLayer from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";

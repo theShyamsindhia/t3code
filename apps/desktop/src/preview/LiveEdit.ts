@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off cryptoRandomUUID:off - This page preload runs outside the Effect runtime.
+// oxlint-disable effecttsgo/global-date, effecttsgo/crypto-random-uuid -- This page preload runs outside the Effect runtime.
 import type { PickedElementPayload, PreviewAnnotationPayload } from "@t3tools/contracts";
 import { createLiveEditHistory, editableTextNode } from "./LiveEditHistory.ts";
 

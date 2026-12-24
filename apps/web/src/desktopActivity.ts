@@ -1,13 +1,12 @@
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentShellState } from "@t3tools/client-runtime/state/shell";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import type {
   DesktopActivitySnapshot,
   DesktopActivityThread,
   EnvironmentId,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
-
-import { resolveSidebarThreadStatus } from "./components/Sidebar.logic";
 
 /** A small status projection; no messages, prompts, or per-token progress cross IPC. */
 export function buildDesktopActivitySnapshot(
@@ -35,7 +34,7 @@ export function buildDesktopActivitySnapshot(
       )
         continue;
       const thread = presentThreadShell(environmentId, raw);
-      let status = resolveSidebarThreadStatus(thread);
+      let status = resolveThreadListStatus(thread);
       // The panel has no guest-request row; a waiting guest needs the owner like a question does.
       if (status === "request") status = "input";
       if (status === "preparing") status = "working";

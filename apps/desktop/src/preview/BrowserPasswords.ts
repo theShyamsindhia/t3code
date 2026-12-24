@@ -62,6 +62,7 @@ const make = Effect.gen(function* () {
   const directory = environment.path.join(environment.stateDir, "browser-passwords");
   const file = environment.path.join(directory, "vault.bin");
   const protectErrors = <A, E, R>(effect: Effect.Effect<A, E, R>, reason: string) =>
+    // oxlint-disable-next-line t3code/require-error-cause -- the original failure can hold saved logins
     effect.pipe(Effect.mapError(() => new BrowserPasswordError({ reason })));
 
   const encryptionReady = Effect.gen(function* () {
