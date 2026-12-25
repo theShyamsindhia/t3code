@@ -46,6 +46,7 @@ import {
   OrchestrationV2TurnItemJson as OrchestrationV2TurnItemJsonSchema,
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   orchestrationV2RunWorkStartedAt,
+  type OrchestrationV2ThreadFamilyActivity,
   type OrchestrationV2ThreadLinkMetadata,
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2SearchThreadResult,
@@ -1098,6 +1099,10 @@ export interface ProjectionStoreV2Shape {
   readonly getThreadLinkMetadata: (
     threadIds: ReadonlyArray<ThreadId>,
   ) => Effect.Effect<Record<ThreadId, OrchestrationV2ThreadLinkMetadata>, ProjectionStoreV2Error>;
+  /** When each thread of this one's family was busy, archived ones included. Oldest first. */
+  readonly getThreadFamilyActivity: (
+    threadId: ThreadId,
+  ) => Effect.Effect<OrchestrationV2ThreadFamilyActivity, ProjectionStoreV2Error>;
   readonly getThreadTitles: (
     threadIds: ReadonlyArray<ThreadId>,
   ) => Effect.Effect<Record<ThreadId, string>, ProjectionStoreV2Error>;
@@ -14885,6 +14890,77 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       );
     }, Effect.mapError(shellSnapshotReadError));
 
+    const getThreadFamilyActivity = Effect.fn("ProjectionStore.getThreadFamilyActivity")(function* (
+      threadId: ThreadId,
+    ) {
+      const members = yield* sql<{
+        readonly thread_id: ThreadId;
+        readonly title: string;
+        readonly parent_thread_id: ThreadId | null;
+        readonly relationship_to_parent: "fork" | "subagent" | null;
+        readonly started_at: number;
+        readonly forked_at: number | null;
+        readonly forked_at_turn: number | null;
+      }>`
+        SELECT
+          t.thread_id,
+          t.title,
+          COALESCE(source.thread_id, ${indexedField("$.lineage.parentThreadId")}) AS parent_thread_id,
+          ${indexedField("$.lineage.relationshipToParent")} AS relationship_to_parent,
+          unixepoch(t.created_at) AS started_at,
+          unixepoch(COALESCE(source.completed_at, source.requested_at)) AS forked_at,
+          source.ordinal AS forked_at_turn
+        FROM orchestration_v2_projection_threads t
+        LEFT JOIN orchestration_v2_projection_runs source
+          ON source.run_id = ${indexedField("$.forkedFrom.runId")}
+        WHERE t.deleted_at IS NULL
+          AND ${indexedField("$.lineage.rootThreadId")} = (
+            SELECT json_extract(member.payload_json, '$.lineage.rootThreadId')
+            FROM orchestration_v2_projection_threads member
+            WHERE member.thread_id = ${threadId}
+          )
+        ORDER BY t.created_at, t.thread_id
+      `;
+      const turnsByThread = new Map<ThreadId, Array<readonly [number, number]>>();
+      // Subagents are drawn as one mark each, so their turns stay home. Ten-minute groups keep a
+      // thousand-turn family to a few kilobytes.
+      const listed = members.filter((row) => row.relationship_to_parent !== "subagent");
+      if (listed.length > 0) {
+        const steps = yield* sql<{
+          readonly thread_id: ThreadId;
+          readonly at: number;
+          readonly turns: number;
+        }>`
+          SELECT
+            thread_id,
+            CAST(AVG(unixepoch(requested_at)) AS INTEGER) AS at,
+            COUNT(*) AS turns
+          FROM orchestration_v2_projection_runs
+          WHERE thread_id IN ${sql.in(listed.map((row) => row.thread_id))}
+            AND status NOT IN ('queued', 'rolled_back')
+          GROUP BY thread_id, unixepoch(requested_at) / 600
+          ORDER BY thread_id, at
+        `;
+        for (const { thread_id, at, turns } of steps) {
+          const threadTurns = turnsByThread.get(thread_id);
+          if (threadTurns) threadTurns.push([at, turns]);
+          else turnsByThread.set(thread_id, [[at, turns]]);
+        }
+      }
+      return {
+        threads: members.map((row) => ({
+          id: row.thread_id,
+          title: row.title,
+          parentThreadId: row.parent_thread_id,
+          relationshipToParent: row.relationship_to_parent,
+          startedAt: row.started_at,
+          forkedAt: row.forked_at,
+          forkedAtTurn: row.forked_at_turn,
+          turns: turnsByThread.get(row.thread_id) ?? [],
+        })),
+      };
+    }, Effect.mapError(shellSnapshotReadError));
+
     const getThreadTitles = Effect.fn("ProjectionStore.getThreadTitles")(function* (
       threadIds: ReadonlyArray<ThreadId>,
     ) {
@@ -15070,6 +15146,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       findThread: readOnReader(findThread),
       getSettlementCandidates: readOnReader(getSettlementCandidates),
       getThreadsWithPullRequests: readOnReader(getThreadsWithPullRequests),
+      getThreadFamilyActivity: readOnReader(getThreadFamilyActivity),
       getThreadTitles: readOnReader(getThreadTitles),
       getThreadLinkMetadata: readOnReader(getThreadLinkMetadata),
       getThreadWorktreePaths: readOnReader(getThreadWorktreePaths),

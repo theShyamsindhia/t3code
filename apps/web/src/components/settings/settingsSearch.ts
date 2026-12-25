@@ -443,6 +443,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("reasoning effort thinking bars graph word label level hide composer")],
   },
   {
+    id: "thread-family-strip",
+    title: msg("Thread family beside chat"),
+    to: "/settings/appearance",
+    searchTerms: [msg("lineage forks subagents parent tree branches map timeline")],
+  },
+  {
     id: "math-rendering",
     title: msg("Render math"),
     to: "/settings/appearance",

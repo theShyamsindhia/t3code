@@ -50,6 +50,7 @@ import { useComposerResume } from "./chat/useComposerResume";
 import { useInteractionReplySend } from "./chat/useInteractionReplySend";
 import { ExternalConversationNotice } from "./chat/ExternalConversationNotice";
 import { OpenSharedSpaceButton } from "./InteractionPanel";
+import { ThreadFamilyView } from "./chat/ThreadFamilyView";
 import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFindIn, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
 import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
@@ -4833,6 +4834,14 @@ export default function ChatView(props: ChatViewProps) {
 
             {embedded ? null : (
               <>
+                {isServerThread ? (
+                  <ThreadFamilyView
+                    environmentId={activeThread.environmentId}
+                    threadId={activeThread.id}
+                    rootThreadId={activeThread.lineage.rootThreadId}
+                    onOpenThread={onOpenRelatedThreadStable}
+                  />
+                ) : null}
                 <BranchRestoreConfirmHost
                   threadKey={activeThreadKey}
                   threadBranch={localCheckoutBranchMismatch?.threadBranch ?? ""}

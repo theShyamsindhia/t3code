@@ -461,6 +461,32 @@ export function AppearanceSettingsPanel() {
           }
         />
         <SettingsRow
+          {...searchableSetting("thread-family-strip")}
+          description={gt`Draw a thread's forks and subagents through time in the empty space beside the chat. Hidden while a panel or a small window needs the room.`}
+          resetAction={
+            settings.threadFamilyStripEnabled !==
+            DEFAULT_UNIFIED_SETTINGS.threadFamilyStripEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset thread family beside chat to default`}
+                onClick={() =>
+                  updateSettings({
+                    threadFamilyStripEnabled: DEFAULT_UNIFIED_SETTINGS.threadFamilyStripEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.threadFamilyStripEnabled}
+              onCheckedChange={(checked) =>
+                updateSettings({ threadFamilyStripEnabled: Boolean(checked) })
+              }
+              aria-label={gt`Show thread family beside chat`}
+            />
+          }
+        />
+        <SettingsRow
           {...searchableSetting("math-rendering")}
           description={gt`Typeset LaTeX math, such as $x^2$ or \\[x^2\\], in messages and Markdown previews. The composer keeps TeX source editable.`}
           resetAction={

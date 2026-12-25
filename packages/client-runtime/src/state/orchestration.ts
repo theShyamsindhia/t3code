@@ -46,6 +46,7 @@ import {
 } from "../rpc/client.ts";
 import type { RpcSession } from "../rpc/session.ts";
 import type { EnvironmentShellState } from "./shell.ts";
+import { threadFamilyActivitySignal } from "./threadFamilyMap.ts";
 import { fetchEnvironmentThreadTranscript } from "./threadTranscriptHttp.ts";
 
 const loadThreadLinkMetadata = Effect.fn("orchestration.loadThreadLinkMetadata")(function* (
@@ -116,7 +117,7 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
     /** Re-checks `threadTitles` when one of their threads leaves the shell, and the archive on any removal. */
     readonly shellState?: (
       environmentId: EnvironmentId,
-    ) => Atom.Atom<Pick<EnvironmentShellState, "removedAt">>;
+    ) => Atom.Atom<Pick<EnvironmentShellState, "removedAt" | "snapshot">>;
     /** Runs on each turn-range and full-thread diff the server answers. */
     readonly onCheckpointDiffAnswer?: QueryAnswerHandler<
       { readonly ignoreWhitespace?: boolean },
@@ -322,6 +323,18 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
         }),
       staleTimeMs: 0,
       idleTtlMs: 0,
+    }),
+    threadFamilyActivity: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:orchestration:thread-family-activity",
+      tag: ORCHESTRATION_V2_WS_METHODS.getThreadFamilyActivity,
+      refreshTrigger: ({ environmentId, input }) => {
+        if (shellState === undefined) return undefined;
+        const state = shellState(environmentId);
+        return Atom.make((get) => {
+          const snapshot = Option.getOrNull(get(state).snapshot);
+          return threadFamilyActivitySignal(snapshot?.threads ?? [], input.threadId);
+        });
+      },
     }),
     // Read right before deleting a worktree, so never served from cache.
     worktreeThreadIds: createEnvironmentRpcQueryAtomFamily(runtime, {

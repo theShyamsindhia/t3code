@@ -4542,6 +4542,7 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   searchThreadStream: "orchestration.searchThreadStream",
   getArchivedShellSnapshot: "orchestration.getArchivedShellSnapshot",
   getThreadFamily: "orchestration.getThreadFamily",
+  getThreadFamilyActivity: "orchestration.getThreadFamilyActivity",
   getThreadTitles: "orchestration.getThreadTitles",
   getThreadLinkMetadata: "orchestration.getThreadLinkMetadata",
   getWorktreeThreadIds: "orchestration.getWorktreeThreadIds",
@@ -4758,6 +4759,33 @@ export const OrchestrationV2ThreadFamily = withCompactShellWire(
   }),
 );
 export type OrchestrationV2ThreadFamily = typeof OrchestrationV2ThreadFamily.Type;
+
+export const OrchestrationV2GetThreadFamilyActivityInput = Schema.Struct({ threadId: ThreadId });
+
+const OrchestrationV2ThreadFamilyActivityThread = Schema.Struct({
+  id: ThreadId,
+  title: Schema.String,
+  parentThreadId: Schema.NullOr(ThreadId),
+  relationshipToParent: OrchestrationV2AppThreadLineage.fields.relationshipToParent,
+  /** Epoch seconds, like `forkedAt`. */
+  startedAt: Schema.Int,
+  /** When the parent turn this thread was forked after ended, and that turn's number. */
+  forkedAt: Schema.NullOr(Schema.Int),
+  forkedAtTurn: Schema.NullOr(NonNegativeInt),
+  /** Turns close together, oldest first, as [mean epoch seconds, count]. Empty for subagents. */
+  turns: Schema.Array(Schema.Tuple([Schema.Int, NonNegativeInt])),
+});
+export type OrchestrationV2ThreadFamilyActivityThread =
+  typeof OrchestrationV2ThreadFamilyActivityThread.Type;
+
+/**
+ * When each thread sharing the requested thread's `lineage.rootThreadId` was busy and where it
+ * split off, archived ones included. Oldest first; an unknown thread has an empty family.
+ */
+export const OrchestrationV2ThreadFamilyActivity = Schema.Struct({
+  threads: Schema.Array(OrchestrationV2ThreadFamilyActivityThread),
+});
+export type OrchestrationV2ThreadFamilyActivity = typeof OrchestrationV2ThreadFamilyActivity.Type;
 
 export const OrchestrationV2GetThreadTitlesInput = Schema.Struct({
   threadIds: Schema.Array(ThreadId),
@@ -5392,6 +5420,10 @@ export const OrchestrationV2RpcSchemas = {
   getThreadFamily: {
     input: OrchestrationV2GetThreadFamilyInput,
     output: OrchestrationV2ThreadFamily,
+  },
+  getThreadFamilyActivity: {
+    input: OrchestrationV2GetThreadFamilyActivityInput,
+    output: OrchestrationV2ThreadFamilyActivity,
   },
   getThreadTitles: {
     input: OrchestrationV2GetThreadTitlesInput,

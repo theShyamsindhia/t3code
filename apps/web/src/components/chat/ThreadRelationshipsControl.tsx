@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
+import { openThreadFamily } from "../../threadFamilyViewStore";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
@@ -41,7 +42,7 @@ import {
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerConfig, ServerProvider } from "@t3tools/contracts/server";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
@@ -57,6 +58,7 @@ import {
   PanelRightIcon,
   PlusIcon,
   SquareIcon,
+  SplineIcon,
   UnplugIcon,
 } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
@@ -532,6 +534,8 @@ function DelegatedFromRow(props: {
   );
 }
 
+const supportsThreadFamily = (config: ServerConfig | null) => config?.threadFamilyActivity === true;
+
 // Memoized: ancestors re-render on every environment config push, and its props are all primitives.
 export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(props: {
   readonly environmentId: EnvironmentId;
@@ -545,6 +549,10 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const projection = useQuietThreadProjection(ref)?.projection ?? null;
   const providersByEnvironment = useEnvironmentProvidersIgnoringCheckedAt();
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(props.environmentId));
+  const familySupported = useAtomValue(
+    serverEnvironment.configValueAtom(props.environmentId),
+    supportsThreadFamily,
+  );
   const relationshipShells = useThreadRelationshipShells(ref);
   const threadHasSubagents = useThreadHasSubagents(ref);
   const hiddenKeys = useHiddenThreadKeys();
@@ -1202,6 +1210,8 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   // Previous rows include archived children, which the Subagents panel leaves out.
   const hasSubagents =
     subagentsOpen || active.length > 0 || remoteActive.length > 0 || threadHasSubagents;
+  const showsFamily =
+    familySupported && (related.length > 0 || active.length > 0 || previous.length > 0);
   const panelLabel = subagentsOpen ? gt`Close right panel` : gt`Open subagents in panel`;
 
   return (
@@ -1226,8 +1236,25 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
           }
           data-thread-relationships-panel
           actions={
-            hasSubagents || canDetach ? (
+            hasSubagents || canDetach || showsFamily ? (
               <div className="flex items-center gap-0.5">
+                {showsFamily ? (
+                  <SharedTooltipTrigger
+                    render={
+                      <ThreadDetailsControl
+                        size="icon-xs"
+                        variant="ghost"
+                        part="icon"
+                        aria-label={gt`Show thread family`}
+                        onClick={() => openThreadFamily(ref)}
+                      />
+                    }
+                    label={gt`Show thread family`}
+                    side="left"
+                  >
+                    <SplineIcon className="size-3.5" />
+                  </SharedTooltipTrigger>
+                ) : null}
                 {hasSubagents ? (
                   <SharedTooltipTrigger
                     render={

@@ -508,6 +508,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.effortDisplay !== DEFAULT_UNIFIED_SETTINGS.effortDisplay
       ? [gt`Effort display`]
       : []),
+    ...(settings.threadFamilyStripEnabled !== DEFAULT_UNIFIED_SETTINGS.threadFamilyStripEnabled
+      ? [gt`Thread family beside chat`]
+      : []),
     ...(settings.mathRenderingEnabled !== DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled
       ? [gt`Render math`]
       : []),
@@ -731,6 +734,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       htmlPreviewWidth: DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth,
       sculptedInterfaceEnabled: DEFAULT_UNIFIED_SETTINGS.sculptedInterfaceEnabled,
       effortDisplay: DEFAULT_UNIFIED_SETTINGS.effortDisplay,
+      threadFamilyStripEnabled: DEFAULT_UNIFIED_SETTINGS.threadFamilyStripEnabled,
       mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
       language: DEFAULT_UNIFIED_SETTINGS.language,
       usageLimitsShowUsed: DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed,

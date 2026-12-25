@@ -84,6 +84,7 @@ import {
   PinIcon,
   PinOffIcon,
   PlugIcon,
+  SplineIcon,
   SquarePenIcon,
   TextSearchIcon,
   UserPlusIcon,
@@ -199,6 +200,7 @@ import {
   selectActiveRightPanel,
   useRightPanelStore,
 } from "../rightPanelStore";
+import { openThreadFamily } from "../threadFamilyViewStore";
 import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
@@ -1880,6 +1882,18 @@ function OpenCommandPaletteDialog(props: {
         useRightPanelStore.getState().open(threadRef, "subagents");
       },
     });
+    if (serverConfigs.get(activeThread.environmentId)?.threadFamilyActivity === true) {
+      actionItems.push({
+        kind: "action",
+        value: "action:show-thread-family",
+        searchTerms: ["family", "lineage", "forks", "subagents", "tree", "branches", "map"],
+        title: gt`Show thread family`,
+        icon: <SplineIcon className={ITEM_ICON_CLASS} />,
+        run: async () => {
+          openThreadFamily(threadRef);
+        },
+      });
+    }
   }
 
   if (activeThread !== null && canShareActiveThreadWithGuest) {

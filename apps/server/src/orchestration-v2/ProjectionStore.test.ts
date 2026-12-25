@@ -3654,6 +3654,56 @@ it.effect("SQL shells read a subagent family and a worktree's threads", () =>
       [...(yield* store.listActiveSubagentThreadIds())],
       [id("child"), id("grandchild")],
     );
+
+    // The activity read keeps archived members, dates a fork by its source turn, and counts turns.
+    yield* createThread({ name: "busy" });
+    yield* createThread({ name: "busy-agent", parent: "busy", root: "busy", archived: true });
+    const at = (iso: string) => DateTime.makeUnsafe(iso);
+    const seconds = (iso: string) => Math.floor(DateTime.toEpochMillis(at(iso)) / 1000);
+    for (const [ordinal, requested, status] of [
+      [1, "2026-01-01T10:01:00Z", "completed"],
+      [2, "2026-01-01T10:09:00Z", "completed"],
+      [3, "2026-01-01T12:00:00Z", "completed"],
+      [4, "2026-01-01T12:30:00Z", "rolled_back"],
+    ] as const) {
+      yield* store.apply(
+        runEvent(
+          `event:family:run:${ordinal}`,
+          "run.created",
+          makeRun(id("busy"), RunId.make(`run:family:${ordinal}`), at(requested), {
+            ordinal,
+            status,
+            completedAt: at("2026-01-01T12:05:00Z"),
+          }),
+        ),
+      );
+    }
+    const forkSource = { threadId: id("busy"), runId: RunId.make("run:family:3") };
+    yield* store.apply(
+      threadCreatedEvent("event:family:busy-fork", {
+        ...payloadOf({ name: "busy-fork" }),
+        lineage: {
+          parentThreadId: id("busy"),
+          relationshipToParent: "fork",
+          rootThreadId: id("busy"),
+        },
+        forkedFrom: { type: "run", ...forkSource },
+      }),
+    );
+    const activity = yield* store.getThreadFamilyActivity(id("busy-agent"));
+    const activityOf = (name: string) => activity.threads.find((thread) => thread.id === id(name));
+    assert.sameMembers(
+      activity.threads.map((thread) => thread.id),
+      [id("busy"), id("busy-agent"), id("busy-fork")],
+    );
+    assert.deepEqual(activityOf("busy")?.turns, [
+      [seconds("2026-01-01T10:05:00Z"), 2],
+      [seconds("2026-01-01T12:00:00Z"), 1],
+    ]);
+    assert.strictEqual(activityOf("busy-fork")?.forkedAtTurn, 3);
+    assert.strictEqual(activityOf("busy-fork")?.forkedAt, seconds("2026-01-01T12:05:00Z"));
+    assert.strictEqual(activityOf("busy-agent")?.parentThreadId, id("busy"));
+    assert.deepEqual((yield* store.getThreadFamilyActivity(id("missing"))).threads, []);
   }).pipe(Effect.provide(layerTest)),
 );
 
