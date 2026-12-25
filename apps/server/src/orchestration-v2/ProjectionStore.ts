@@ -46,6 +46,7 @@ import {
   OrchestrationV2TurnItemJson as OrchestrationV2TurnItemJsonSchema,
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   orchestrationV2RunWorkStartedAt,
+  MAX_THREAD_FAMILY_DISTANCE,
   type OrchestrationV2ThreadFamilyActivity,
   type OrchestrationV2ThreadLinkMetadata,
   type OrchestrationV2SearchThreadInput,
@@ -892,6 +893,9 @@ export interface OlderSettledThreadsListing {
   readonly counts: ReadonlyArray<OrchestrationV2OlderSettledCount>;
 }
 
+/** Families one `getThreadFamilyActivity` answer holds, the requested one included. */
+const MAX_THREAD_FAMILIES = 12;
+
 export interface ProjectionStoreV2Shape {
   readonly searchThreadStream: (
     input: OrchestrationV2SearchThreadInput,
@@ -1099,10 +1103,11 @@ export interface ProjectionStoreV2Shape {
   readonly getThreadLinkMetadata: (
     threadIds: ReadonlyArray<ThreadId>,
   ) => Effect.Effect<Record<ThreadId, OrchestrationV2ThreadLinkMetadata>, ProjectionStoreV2Error>;
-  /** When each thread of this one's family was busy, archived ones included. Oldest first. */
-  readonly getThreadFamilyActivity: (
-    threadId: ThreadId,
-  ) => Effect.Effect<OrchestrationV2ThreadFamilyActivity, ProjectionStoreV2Error>;
+  /** This thread's family, and the families its threads exchanged messages with. */
+  readonly getThreadFamilyActivity: (input: {
+    readonly threadId: ThreadId;
+    readonly maxDistance: number;
+  }) => Effect.Effect<OrchestrationV2ThreadFamilyActivity, ProjectionStoreV2Error>;
   readonly getThreadTitles: (
     threadIds: ReadonlyArray<ThreadId>,
   ) => Effect.Effect<Record<ThreadId, string>, ProjectionStoreV2Error>;
@@ -14890,74 +14895,176 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       );
     }, Effect.mapError(shellSnapshotReadError));
 
-    const getThreadFamilyActivity = Effect.fn("ProjectionStore.getThreadFamilyActivity")(function* (
-      threadId: ThreadId,
+    const readThreadFamilies = Effect.fnUntraced(function* (
+      // Covered by getThreadFamilyActivity's span, once per family distance.
+      rootThreadIds: ReadonlyArray<ThreadId>,
+      includeSubagents: boolean,
     ) {
-      const members = yield* sql<{
+      return yield* sql<{
         readonly thread_id: ThreadId;
         readonly title: string;
+        readonly root_thread_id: ThreadId;
         readonly parent_thread_id: ThreadId | null;
         readonly relationship_to_parent: "fork" | "subagent" | null;
-        readonly started_at: number;
-        readonly forked_at: number | null;
         readonly forked_at_turn: number | null;
+        readonly created_at: string;
+        readonly started_at: number;
       }>`
         SELECT
           t.thread_id,
           t.title,
+          ${indexedField("$.lineage.rootThreadId")} AS root_thread_id,
           COALESCE(source.thread_id, ${indexedField("$.lineage.parentThreadId")}) AS parent_thread_id,
           ${indexedField("$.lineage.relationshipToParent")} AS relationship_to_parent,
-          unixepoch(t.created_at) AS started_at,
-          unixepoch(COALESCE(source.completed_at, source.requested_at)) AS forked_at,
-          source.ordinal AS forked_at_turn
+          source.ordinal AS forked_at_turn,
+          t.created_at,
+          unixepoch(t.created_at) AS started_at
         FROM orchestration_v2_projection_threads t
         LEFT JOIN orchestration_v2_projection_runs source
           ON source.run_id = ${indexedField("$.forkedFrom.runId")}
         WHERE t.deleted_at IS NULL
-          AND ${indexedField("$.lineage.rootThreadId")} = (
-            SELECT json_extract(member.payload_json, '$.lineage.rootThreadId')
-            FROM orchestration_v2_projection_threads member
-            WHERE member.thread_id = ${threadId}
-          )
+          AND ${indexedField("$.lineage.rootThreadId")} IN ${sql.in(rootThreadIds)}
+          ${
+            includeSubagents
+              ? sql``
+              : sql`AND ${indexedField("$.lineage.relationshipToParent")} IS NOT 'subagent'`
+          }
         ORDER BY t.created_at, t.thread_id
       `;
-      const turnsByThread = new Map<ThreadId, Array<readonly [number, number]>>();
-      // Subagents are drawn as one mark each, so their turns stay home. Ten-minute groups keep a
-      // thousand-turn family to a few kilobytes.
-      const listed = members.filter((row) => row.relationship_to_parent !== "subagent");
-      if (listed.length > 0) {
-        const steps = yield* sql<{
-          readonly thread_id: ThreadId;
-          readonly at: number;
-          readonly turns: number;
-        }>`
-          SELECT
-            thread_id,
-            CAST(AVG(unixepoch(requested_at)) AS INTEGER) AS at,
-            COUNT(*) AS turns
-          FROM orchestration_v2_projection_runs
-          WHERE thread_id IN ${sql.in(listed.map((row) => row.thread_id))}
-            AND status NOT IN ('queued', 'rolled_back')
-          GROUP BY thread_id, unixepoch(requested_at) / 600
-          ORDER BY thread_id, at
-        `;
-        for (const { thread_id, at, turns } of steps) {
-          const threadTurns = turnsByThread.get(thread_id);
-          if (threadTurns) threadTurns.push([at, turns]);
-          else turnsByThread.set(thread_id, [[at, turns]]);
-        }
+    });
+    type ThreadFamilyRow = Effect.Success<ReturnType<typeof readThreadFamilies>>[number];
+
+    // No index covers senders, and scanning every prompt takes tens of milliseconds, so each read
+    // only adds the messages stored since the last one. A message never changes its sender.
+    let threadMessages = {
+      throughRow: 0,
+      counts: new Map<ThreadId, ReadonlyMap<ThreadId, number>>(),
+    };
+    const readThreadMessages = Effect.fn("ProjectionStore.readThreadMessages")(function* () {
+      const [newest] = yield* sql<{ readonly row: number | null }>`
+        SELECT MAX(rowid) AS row FROM orchestration_v2_projection_messages
+      `;
+      const throughRow = newest?.row ?? 0;
+      // A rebuilt table numbers its rows again.
+      const base =
+        throughRow < threadMessages.throughRow
+          ? { throughRow: 0, counts: new Map<ThreadId, ReadonlyMap<ThreadId, number>>() }
+          : threadMessages;
+      if (throughRow === base.throughRow) return base.counts;
+      const rows = yield* sql<{
+        readonly from_thread_id: ThreadId;
+        readonly to_thread_id: ThreadId;
+        readonly count: number;
+      }>`
+        SELECT
+          json_extract(payload_json, '$.senderThreadId') AS from_thread_id,
+          thread_id AS to_thread_id,
+          COUNT(*) AS count
+        FROM orchestration_v2_projection_messages
+        WHERE rowid > ${base.throughRow}
+          AND rowid <= ${throughRow}
+          AND role = 'user'
+          AND json_valid(payload_json)
+          AND json_extract(payload_json, '$.senderThreadId') IS NOT NULL
+        GROUP BY 1, 2
+      `;
+      const counts = new Map(base.counts);
+      for (const { from_thread_id, to_thread_id, count } of rows) {
+        if (from_thread_id === to_thread_id) continue;
+        const sent = new Map(counts.get(from_thread_id));
+        sent.set(to_thread_id, (sent.get(to_thread_id) ?? 0) + count);
+        counts.set(from_thread_id, sent);
       }
+      threadMessages = { throughRow, counts };
+      return counts;
+    });
+
+    const getThreadFamilyActivity: ProjectionStoreV2Shape["getThreadFamilyActivity"] = Effect.fn(
+      "ProjectionStore.getThreadFamilyActivity",
+    )(function* ({ threadId, maxDistance }) {
+      const [requested] = yield* sql<{ readonly root_thread_id: ThreadId | null }>`
+        SELECT ${indexedField("$.lineage.rootThreadId")} AS root_thread_id
+        FROM orchestration_v2_projection_threads t
+        WHERE t.thread_id = ${threadId}
+      `;
+      const furthest = Math.min(maxDistance, MAX_THREAD_FAMILY_DISTANCE);
+      const members: Array<ThreadFamilyRow & { readonly distance: number }> = [];
+      const messages = new Map<string, OrchestrationV2ThreadFamilyActivity["messages"][number]>();
+      const seenRoots = new Set<ThreadId>();
+      let roots = requested?.root_thread_id ? [requested.root_thread_id] : [];
+      for (let distance = 0; roots.length > 0; distance += 1) {
+        for (const root of roots) seenRoots.add(root);
+        const rows = yield* readThreadFamilies(roots, distance === 0);
+        for (const row of rows) members.push({ ...row, distance });
+        // Delegating and reporting back are what a subagent's own mark already says.
+        const listed = rows.filter((row) => row.relationship_to_parent !== "subagent");
+        if (distance === furthest || listed.length === 0) break;
+        const listedIds = new Set(listed.map((row) => row.thread_id));
+        const exchanged = [...(yield* readThreadMessages())].flatMap(([from, sent]) =>
+          [...sent].flatMap(([to, count]) =>
+            listedIds.has(from) || listedIds.has(to) ? [{ from, to, count }] : [],
+          ),
+        );
+        const strangers = new Set(
+          exchanged.flatMap((row) => [row.from, row.to]).filter((id) => !listedIds.has(id)),
+        );
+        const homes =
+          strangers.size === 0
+            ? []
+            : yield* sql<{ readonly thread_id: ThreadId; readonly root_thread_id: ThreadId }>`
+                SELECT t.thread_id, ${indexedField("$.lineage.rootThreadId")} AS root_thread_id
+                FROM orchestration_v2_projection_threads t
+                WHERE t.thread_id IN ${sql.in([...strangers])}
+                  AND t.deleted_at IS NULL
+                  AND t.archived_at IS NULL
+                  AND ${indexedField("$.lineage.relationshipToParent")} IS NOT 'subagent'
+              `;
+        const homeOf = new Map(homes.map((row) => [row.thread_id, row.root_thread_id]));
+        const talk = new Map<ThreadId, number>();
+        for (const { from, to, count } of exchanged) {
+          const stranger = listedIds.has(from) ? to : from;
+          const home = homeOf.get(stranger);
+          if (!listedIds.has(stranger) && home === undefined) continue;
+          messages.set(`${from}\u001f${to}`, { fromThreadId: from, toThreadId: to, count });
+          if (home !== undefined && !seenRoots.has(home)) {
+            talk.set(home, (talk.get(home) ?? 0) + count);
+          }
+        }
+        roots = [...talk]
+          .sort((left, right) => right[1] - left[1])
+          .slice(0, MAX_THREAD_FAMILIES - seenRoots.size)
+          .map(([root]) => root);
+      }
+      if (members.length === 0) return { threads: [], messages: [] };
+      const turns = yield* sql<{
+        readonly thread_id: ThreadId;
+        readonly turns: number;
+        readonly last_at: number;
+      }>`
+        SELECT thread_id, COUNT(*) AS turns, unixepoch(MAX(requested_at)) AS last_at
+        FROM orchestration_v2_projection_runs
+        WHERE thread_id IN ${sql.in(members.map((row) => row.thread_id))}
+          AND status NOT IN ('queued', 'rolled_back')
+        GROUP BY thread_id
+      `;
+      const turnsOf = new Map(turns.map((row) => [row.thread_id, row]));
+      const memberIds = new Set(members.map((row) => row.thread_id));
       return {
         threads: members.map((row) => ({
           id: row.thread_id,
           title: row.title,
+          rootThreadId: row.root_thread_id,
+          distance: row.distance,
           parentThreadId: row.parent_thread_id,
           relationshipToParent: row.relationship_to_parent,
-          startedAt: row.started_at,
-          forkedAt: row.forked_at,
           forkedAtTurn: row.forked_at_turn,
-          turns: turnsByThread.get(row.thread_id) ?? [],
+          startedAt: row.started_at,
+          lastActiveAt: turnsOf.get(row.thread_id)?.last_at ?? row.started_at,
+          turnCount: turnsOf.get(row.thread_id)?.turns ?? 0,
         })),
+        messages: [...messages.values()].filter(
+          (row) => memberIds.has(row.fromThreadId) && memberIds.has(row.toThreadId),
+        ),
       };
     }, Effect.mapError(shellSnapshotReadError));
 

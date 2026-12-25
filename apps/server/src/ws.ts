@@ -3831,7 +3831,7 @@ const layerWsRpc = (
               ),
             ),
           [ORCHESTRATION_V2_WS_METHODS.getThreadFamilyActivity]: (input) =>
-            threadManagement.getThreadFamilyActivity(input.threadId).pipe(
+            threadManagement.getThreadFamilyActivity(input).pipe(
               Effect.mapError(
                 (cause) =>
                   new OrchestrationV2GetShellSnapshotError({

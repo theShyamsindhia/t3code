@@ -6,7 +6,7 @@ type Canvas = Pick<NonNullable<ReturnType<typeof useChatCanvas>>, "container" | 
 const LEFT = 60;
 const CHAT_GAP = 28;
 const MIN_WIDTH = 240;
-const MAX_WIDTH = 620;
+const MAX_WIDTH = 540;
 const VERTICAL_CLEARANCE = 120;
 
 /** Where the family fits beside the chat; null when the chat, a wide preview or a player needs it. */

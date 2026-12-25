@@ -462,7 +462,7 @@ export function AppearanceSettingsPanel() {
         />
         <SettingsRow
           {...searchableSetting("thread-family-strip")}
-          description={gt`Draw a thread's forks and subagents through time in the empty space beside the chat. Hidden while a panel or a small window needs the room.`}
+          description={gt`Draw where a thread came from, its forks and the threads it messaged in the empty space beside the chat. Hidden while a panel or a small window needs the room.`}
           resetAction={
             settings.threadFamilyStripEnabled !==
             DEFAULT_UNIFIED_SETTINGS.threadFamilyStripEnabled ? (

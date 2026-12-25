@@ -4760,30 +4760,48 @@ export const OrchestrationV2ThreadFamily = withCompactShellWire(
 );
 export type OrchestrationV2ThreadFamily = typeof OrchestrationV2ThreadFamily.Type;
 
-export const OrchestrationV2GetThreadFamilyActivityInput = Schema.Struct({ threadId: ThreadId });
+/** The furthest `getThreadFamilyActivity` follows messages from one family to the next. */
+export const MAX_THREAD_FAMILY_DISTANCE = 3;
 
-const OrchestrationV2ThreadFamilyActivityThread = Schema.Struct({
+export const OrchestrationV2GetThreadFamilyActivityInput = Schema.Struct({
+  threadId: ThreadId,
+  /** How many families away to follow messages: 0 for this family alone. */
+  maxDistance: NonNegativeInt,
+});
+
+const OrchestrationV2ThreadFamilyMember = Schema.Struct({
   id: ThreadId,
   title: Schema.String,
+  /** `lineage.rootThreadId`, which everyone in one family shares. */
+  rootThreadId: ThreadId,
+  /** Families between this thread and the requested one, by who messaged whom. */
+  distance: NonNegativeInt,
   parentThreadId: Schema.NullOr(ThreadId),
   relationshipToParent: OrchestrationV2AppThreadLineage.fields.relationshipToParent,
-  /** Epoch seconds, like `forkedAt`. */
-  startedAt: Schema.Int,
-  /** When the parent turn this thread was forked after ended, and that turn's number. */
-  forkedAt: Schema.NullOr(Schema.Int),
+  /** The parent's turn this thread was forked after. */
   forkedAtTurn: Schema.NullOr(NonNegativeInt),
-  /** Turns close together, oldest first, as [mean epoch seconds, count]. Empty for subagents. */
-  turns: Schema.Array(Schema.Tuple([Schema.Int, NonNegativeInt])),
+  /** Epoch seconds, like `lastActiveAt`. */
+  startedAt: Schema.Int,
+  lastActiveAt: Schema.Int,
+  turnCount: NonNegativeInt,
 });
-export type OrchestrationV2ThreadFamilyActivityThread =
-  typeof OrchestrationV2ThreadFamilyActivityThread.Type;
+export type OrchestrationV2ThreadFamilyMember = typeof OrchestrationV2ThreadFamilyMember.Type;
+
+/** Messages one thread's agent sent another. */
+const OrchestrationV2ThreadFamilyMessages = Schema.Struct({
+  fromThreadId: ThreadId,
+  toThreadId: ThreadId,
+  count: NonNegativeInt,
+});
 
 /**
- * When each thread sharing the requested thread's `lineage.rootThreadId` was busy and where it
- * split off, archived ones included. Oldest first; an unknown thread has an empty family.
+ * The requested thread's whole family, archived ones included, then the families its threads
+ * exchanged messages with, and theirs. Subagents are listed for the requested family only. Nearest
+ * family first, oldest thread first; an unknown thread has no family.
  */
 export const OrchestrationV2ThreadFamilyActivity = Schema.Struct({
-  threads: Schema.Array(OrchestrationV2ThreadFamilyActivityThread),
+  threads: Schema.Array(OrchestrationV2ThreadFamilyMember),
+  messages: Schema.Array(OrchestrationV2ThreadFamilyMessages),
 });
 export type OrchestrationV2ThreadFamilyActivity = typeof OrchestrationV2ThreadFamilyActivity.Type;
 

@@ -3655,7 +3655,7 @@ it.effect("SQL shells read a subagent family and a worktree's threads", () =>
       [id("child"), id("grandchild")],
     );
 
-    // The activity read keeps archived members, dates a fork by its source turn, and counts turns.
+    // The activity read keeps archived members, places a fork by its source turn, and counts turns.
     yield* createThread({ name: "busy" });
     yield* createThread({ name: "busy-agent", parent: "busy", root: "busy", archived: true });
     const at = (iso: string) => DateTime.makeUnsafe(iso);
@@ -3690,20 +3690,77 @@ it.effect("SQL shells read a subagent family and a worktree's threads", () =>
         forkedFrom: { type: "run", ...forkSource },
       }),
     );
-    const activity = yield* store.getThreadFamilyActivity(id("busy-agent"));
-    const activityOf = (name: string) => activity.threads.find((thread) => thread.id === id(name));
-    assert.sameMembers(
-      activity.threads.map((thread) => thread.id),
-      [id("busy"), id("busy-agent"), id("busy-fork")],
+    // Messages lead to whole families, in both directions, but not through a subagent's reports or
+    // to an archived thread.
+    yield* createThread({ name: "peer-root" });
+    yield* createThread({ name: "peer-agent", parent: "peer-root", root: "peer-root" });
+    yield* createThread({ name: "far" });
+    yield* store.apply(
+      threadCreatedEvent("event:family:peer", {
+        ...payloadOf({ name: "peer" }),
+        lineage: {
+          parentThreadId: id("peer-root"),
+          relationshipToParent: "fork",
+          rootThreadId: id("peer-root"),
+        },
+      }),
     );
-    assert.deepEqual(activityOf("busy")?.turns, [
-      [seconds("2026-01-01T10:05:00Z"), 2],
-      [seconds("2026-01-01T12:00:00Z"), 1],
-    ]);
+    yield* createThread({ name: "archived-peer", archived: true });
+    for (const [index, [from, to, sentAt]] of (
+      [
+        ["peer", "busy-fork", "2026-01-01T12:10:00Z"],
+        ["peer", "busy-fork", "2026-01-01T12:14:00Z"],
+        ["busy", "peer", "2099-01-01T00:00:00Z"],
+        ["busy", "busy-fork", "2026-01-01T12:20:00Z"],
+        ["busy-agent", "busy", "2026-01-01T12:21:00Z"],
+        ["archived-peer", "busy", "2026-01-01T12:22:00Z"],
+        ["far", "peer-root", "2026-01-01T12:23:00Z"],
+      ] as const
+    ).entries()) {
+      yield* store.apply(
+        messageUpdatedEvent(
+          `event:family:message:${index}`,
+          makeMessage(id(to), MessageId.make(`message:family:${index}`), at(sentAt), {
+            role: "user",
+            createdBy: "agent",
+            creationSource: "mcp",
+            senderThreadId: id(from),
+          }),
+        ),
+      );
+    }
+    const read = (name: string, maxDistance: number) =>
+      store.getThreadFamilyActivity({ threadId: id(name), maxDistance });
+    const activity = yield* read("busy-agent", 3);
+    const activityOf = (name: string) => activity.threads.find((thread) => thread.id === id(name));
+    const reached = (family: typeof activity) =>
+      family.threads.map((thread) => [thread.id, thread.distance] as const);
+    const own = [
+      [id("busy"), 0],
+      [id("busy-agent"), 0],
+      [id("busy-fork"), 0],
+    ] as const;
+    const near = [
+      [id("peer"), 1],
+      [id("peer-root"), 1],
+    ] as const;
+    assert.sameDeepMembers(reached(activity), [...own, ...near, [id("far"), 2]]);
+    assert.sameDeepMembers(reached(yield* read("busy-agent", 1)), [...own, ...near]);
+    assert.sameDeepMembers(reached(yield* read("busy-agent", 0)), [...own]);
+    assert.sameDeepMembers(
+      activity.messages.map((row) => [row.fromThreadId, row.toThreadId, row.count]),
+      [
+        [id("peer"), id("busy-fork"), 2],
+        [id("busy"), id("peer"), 1],
+        [id("busy"), id("busy-fork"), 1],
+        [id("far"), id("peer-root"), 1],
+      ],
+    );
+    assert.strictEqual(activityOf("busy")?.turnCount, 3);
+    assert.strictEqual(activityOf("busy")?.lastActiveAt, seconds("2026-01-01T12:00:00Z"));
     assert.strictEqual(activityOf("busy-fork")?.forkedAtTurn, 3);
-    assert.strictEqual(activityOf("busy-fork")?.forkedAt, seconds("2026-01-01T12:05:00Z"));
     assert.strictEqual(activityOf("busy-agent")?.parentThreadId, id("busy"));
-    assert.deepEqual((yield* store.getThreadFamilyActivity(id("missing"))).threads, []);
+    assert.deepEqual((yield* read("missing", 3)).threads, []);
   }).pipe(Effect.provide(layerTest)),
 );
 

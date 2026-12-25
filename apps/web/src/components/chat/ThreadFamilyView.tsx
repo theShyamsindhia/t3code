@@ -1,12 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MAX_THREAD_FAMILY_DISTANCE } from "@t3tools/contracts/orchestrationV2";
+import type { ProjectIconColor } from "@t3tools/contracts/project";
 import { T, useGT } from "gt-react";
-import { Maximize2Icon } from "lucide-react";
+import { Maximize2Icon, MessagesSquareIcon, PaletteIcon } from "lucide-react";
 import { useRef, useState, type WheelEvent } from "react";
 
-import { useClientSettings } from "~/hooks/useSettings";
+import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";
 import { observeResize } from "~/lib/observeResize";
+import { PROJECT_ICON_COLORS } from "~/projectIconColors";
 import {
   closeThreadFamily,
   openThreadFamily,
@@ -31,15 +34,26 @@ import {
 } from "../ui/dialog";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
+import { Switch } from "../ui/switch";
+import { Toggle } from "../ui/toggle";
 import { useChatCanvas } from "./ChatCanvasContext";
 import { resolveThreadFamilyStrip } from "./threadFamilyStrip";
+import { type ColoringThread, ThreadFamilyColorPicker } from "./ThreadFamilyColorPicker";
 import { ThreadFamilyMap } from "./ThreadFamilyMap";
+
+/** Beside the chat, only the families this one talked to; the large view goes all the way down. */
+const STRIP_DISTANCE = 1;
+const DIALOG_DISTANCE = MAX_THREAD_FAMILY_DISTANCE;
+
+const isColor = (value: string): value is ProjectIconColor =>
+  PROJECT_ICON_COLORS.some((color) => color.value === value);
 
 function useThreadFamily(input: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly rootThreadId: ThreadId;
   readonly enabled: boolean;
+  readonly maxDistance: number;
 }) {
   const supported =
     useAtomValue(serverEnvironment.configValueAtom(input.environmentId))?.threadFamilyActivity ===
@@ -49,7 +63,7 @@ function useThreadFamily(input: {
     supported && input.enabled
       ? orchestrationEnvironment.threadFamilyActivity({
           environmentId: input.environmentId,
-          input: { threadId: input.rootThreadId },
+          input: { threadId: input.rootThreadId, maxDistance: input.maxDistance },
         })
       : null,
   );
@@ -71,18 +85,19 @@ function useThreadFamily(input: {
       (!hiding || visibleKeys.has(keyOf(thread.id)) || thread.relationshipToParent === "subagent"));
   const all = query.data?.threads ?? [];
   const shown = new Set(all.filter(isShown).map((thread) => thread.id));
+  const threads = all.filter(
+    (thread) =>
+      shown.has(thread.id) &&
+      (thread.relationshipToParent !== "subagent" ||
+        thread.id === input.threadId ||
+        (thread.parentThreadId !== null && shown.has(thread.parentThreadId))),
+  );
   return {
     supported,
     failed: query.error !== null,
     loaded: query.data !== null,
-    nowSeconds: Math.floor(query.dataUpdatedAt / 1000),
-    threads: all.filter(
-      (thread) =>
-        shown.has(thread.id) &&
-        (thread.relationshipToParent !== "subagent" ||
-          thread.id === input.threadId ||
-          (thread.parentThreadId !== null && shown.has(thread.parentThreadId))),
-    ),
+    activity: { threads, messages: query.data?.messages ?? [] },
+    hasOtherFamilies: threads.some((thread) => thread.distance > 0),
   };
 }
 
@@ -107,12 +122,37 @@ export function ThreadFamilyView(props: {
   const threadRef = scopeThreadRef(props.environmentId, props.threadId);
   const open = useThreadFamilyViewStore((state) => state.openKey === scopedThreadKey(threadRef));
   const strip = stripEnabled && canvas !== null ? resolveThreadFamilyStrip(canvas) : null;
+  const showMessages = useClientSettings((settings) => settings.threadFamilyMessagesShown);
+  const savedColors = useClientSettings((settings) => settings.threadFamilyColors);
+  const [coloring, setColoring] = useState<ColoringThread | null>(null);
   const family = useThreadFamily({
     environmentId: props.environmentId,
     threadId: props.threadId,
     rootThreadId: props.rootThreadId,
     enabled: open || strip !== null,
+    maxDistance: open ? DIALOG_DISTANCE : STRIP_DISTANCE,
   });
+  const { threads } = family.activity;
+  const colorKey = (threadId: ThreadId) =>
+    scopedThreadKey(scopeThreadRef(props.environmentId, threadId));
+  const colors: Record<string, ProjectIconColor> = {};
+  for (const { id } of threads) {
+    const color = savedColors[colorKey(id)];
+    if (color !== undefined && isColor(color)) colors[id] = color;
+  }
+  const pickColor = (threadId: ThreadId, anchor: HTMLElement) => {
+    const title = threads.find((thread) => thread.id === threadId)?.title;
+    if (title !== undefined) setColoring({ threadId, title, anchor });
+  };
+  const saveColor = (threadId: ThreadId, color: ProjectIconColor | null) => {
+    const key = colorKey(threadId);
+    const others = Object.fromEntries(
+      Object.entries(savedColors).filter(([savedKey]) => savedKey !== key),
+    );
+    void updateClientSettings({
+      threadFamilyColors: color === null ? others : { ...others, [key]: color },
+    });
+  };
   const [dialogWidth, setDialogWidth] = useState(0);
   const dialogContentRef = useRef<HTMLDivElement | null>(null);
   const measureDialog = (element: HTMLDivElement | null) => {
@@ -125,7 +165,10 @@ export function ThreadFamilyView(props: {
   };
   return (
     <>
-      {strip !== null && family.threads.length > 1 ? (
+      {strip !== null &&
+      threads.some(
+        (thread) => thread.id !== props.threadId && (thread.distance === 0 || showMessages),
+      ) ? (
         <div
           className="pointer-events-none absolute top-1/2 z-10 -translate-y-1/2"
           style={{ left: strip.left, width: strip.width }}
@@ -133,18 +176,26 @@ export function ThreadFamilyView(props: {
           data-thread-family-strip
         >
           <ThreadFamilyMap
-            threads={family.threads}
+            family={family.activity}
             currentThreadId={props.threadId}
-            nowSeconds={family.nowSeconds}
+            colors={colors}
+            maxDistance={showMessages ? STRIP_DISTANCE : 0}
             width={strip.width}
             maxHeight={strip.maxHeight}
             surface="chat"
             action={
-              <ThreadFamilyExpandButton
-                environmentId={props.environmentId}
-                threadId={props.threadId}
-              />
+              <>
+                {family.hasOtherFamilies ? (
+                  <ThreadFamilyMessagesToggle shown={showMessages} />
+                ) : null}
+                <ThreadFamilyColorButton onPick={(anchor) => pickColor(props.threadId, anchor)} />
+                <ThreadFamilyExpandButton
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                />
+              </>
             }
+            onPickColor={pickColor}
             onOpenThread={props.onOpenThread}
           />
         </div>
@@ -154,18 +205,35 @@ export function ThreadFamilyView(props: {
           <DialogHeader>
             <DialogTitle>{gt`Thread family`}</DialogTitle>
             <DialogDescription>
-              <T>Thicker means more turns. Drops are subagents. Long pauses are shortened.</T>
+              <T>
+                Above is where a thread came from, and beside it are its forks. Dots lead to threads
+                it exchanged messages with.
+              </T>
             </DialogDescription>
+            {family.hasOtherFamilies ? (
+              <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
+                <Switch
+                  checked={showMessages}
+                  onCheckedChange={(checked) =>
+                    void updateClientSettings({ threadFamilyMessagesShown: Boolean(checked) })
+                  }
+                />
+                <T>Messages between threads</T>
+              </label>
+            ) : null}
           </DialogHeader>
           <DialogPanel>
             <div ref={measureDialog} tabIndex={-1} className="min-h-40 w-full outline-none">
-              {family.threads.length > 0 && dialogWidth > 0 ? (
+              {threads.length > 0 && dialogWidth > 0 ? (
                 <ThreadFamilyMap
-                  threads={family.threads}
+                  family={family.activity}
                   currentThreadId={props.threadId}
-                  nowSeconds={family.nowSeconds}
+                  colors={colors}
+                  maxDistance={showMessages ? DIALOG_DISTANCE : 0}
                   width={dialogWidth}
                   surface="dialog"
+                  guide={<T>Click a line to open it. Right-click to color it.</T>}
+                  onPickColor={pickColor}
                   onOpenThread={(threadId) => {
                     closeThreadFamily();
                     props.onOpenThread(threadId);
@@ -186,7 +254,58 @@ export function ThreadFamilyView(props: {
           </DialogPanel>
         </DialogPopup>
       </Dialog>
+      <ThreadFamilyColorPicker
+        thread={coloring}
+        color={coloring === null ? undefined : colors[coloring.threadId]}
+        onPick={(color) => {
+          if (coloring !== null) saveColor(coloring.threadId, color);
+        }}
+        onClose={() => setColoring(null)}
+      />
     </>
+  );
+}
+
+function ThreadFamilyColorButton(props: { readonly onPick: (anchor: HTMLElement) => void }) {
+  const gt = useGT();
+  const label = gt`Color this thread`;
+  return (
+    <SharedTooltipTrigger
+      render={
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          aria-label={label}
+          onClick={(event) => props.onPick(event.currentTarget)}
+        />
+      }
+      label={label}
+    >
+      <PaletteIcon />
+    </SharedTooltipTrigger>
+  );
+}
+
+function ThreadFamilyMessagesToggle(props: { readonly shown: boolean }) {
+  const gt = useGT();
+  const label = props.shown ? gt`Hide messages between threads` : gt`Show messages between threads`;
+  return (
+    <SharedTooltipTrigger
+      render={
+        <Toggle
+          size="xs"
+          variant="ghost"
+          aria-label={gt`Messages between threads`}
+          pressed={props.shown}
+          onPressedChange={(shown) =>
+            void updateClientSettings({ threadFamilyMessagesShown: shown })
+          }
+        />
+      }
+      label={label}
+    >
+      <MessagesSquareIcon />
+    </SharedTooltipTrigger>
   );
 }
 
