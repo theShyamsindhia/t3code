@@ -123,6 +123,7 @@ export function ThreadFamilyView(props: {
   const open = useThreadFamilyViewStore((state) => state.openKey === scopedThreadKey(threadRef));
   const strip = stripEnabled && canvas !== null ? resolveThreadFamilyStrip(canvas) : null;
   const showMessages = useClientSettings((settings) => settings.threadFamilyMessagesShown);
+  const style = useClientSettings((settings) => settings.threadFamilyStyle);
   const savedColors = useClientSettings((settings) => settings.threadFamilyColors);
   const [coloring, setColoring] = useState<ColoringThread | null>(null);
   const family = useThreadFamily({
@@ -178,6 +179,7 @@ export function ThreadFamilyView(props: {
           <ThreadFamilyMap
             family={family.activity}
             currentThreadId={props.threadId}
+            style={style}
             colors={colors}
             maxDistance={showMessages ? STRIP_DISTANCE : 0}
             width={strip.width}
@@ -206,8 +208,8 @@ export function ThreadFamilyView(props: {
             <DialogTitle>{gt`Thread family`}</DialogTitle>
             <DialogDescription>
               <T>
-                Above is where a thread came from, and beside it are its forks. Dots lead to threads
-                it exchanged messages with.
+                Above is where a thread came from, and beside it are its forks. Below are threads it
+                exchanged messages with.
               </T>
             </DialogDescription>
             {family.hasOtherFamilies ? (
@@ -228,11 +230,12 @@ export function ThreadFamilyView(props: {
                 <ThreadFamilyMap
                   family={family.activity}
                   currentThreadId={props.threadId}
+                  style={style}
                   colors={colors}
                   maxDistance={showMessages ? DIALOG_DISTANCE : 0}
                   width={dialogWidth}
                   surface="dialog"
-                  guide={<T>Click a line to open it. Right-click to color it.</T>}
+                  guide={<T>Click a thread to open it. Right-click to color it.</T>}
                   onPickColor={pickColor}
                   onOpenThread={(threadId) => {
                     closeThreadFamily();

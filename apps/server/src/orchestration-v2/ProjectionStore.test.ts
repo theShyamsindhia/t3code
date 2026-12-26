@@ -3758,6 +3758,10 @@ it.effect("SQL shells read a subagent family and a worktree's threads", () =>
     );
     assert.strictEqual(activityOf("busy")?.turnCount, 3);
     assert.strictEqual(activityOf("busy")?.lastActiveAt, seconds("2026-01-01T12:00:00Z"));
+    assert.deepEqual(activityOf("busy")?.bursts, [
+      [seconds("2026-01-01T10:01:00Z"), 2],
+      [seconds("2026-01-01T12:00:00Z"), 1],
+    ]);
     assert.strictEqual(activityOf("busy-fork")?.forkedAtTurn, 3);
     assert.strictEqual(activityOf("busy-agent")?.parentThreadId, id("busy"));
     assert.deepEqual((yield* read("missing", 3)).threads, []);

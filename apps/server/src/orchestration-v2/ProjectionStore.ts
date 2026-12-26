@@ -895,6 +895,28 @@ export interface OlderSettledThreadsListing {
 
 /** Families one `getThreadFamilyActivity` answer holds, the requested one included. */
 const MAX_THREAD_FAMILIES = 12;
+const THREAD_BURST_SECONDS = 1800;
+const MAX_THREAD_BURSTS = 48;
+
+/** Joins bursts into ever longer stretches of time until few enough are left. */
+function coarsenThreadBursts(
+  bursts: ReadonlyArray<readonly [startedAt: number, turns: number]>,
+): ReadonlyArray<readonly [startedAt: number, turns: number]> {
+  let coarse = bursts;
+  for (let seconds = THREAD_BURST_SECONDS * 2; coarse.length > MAX_THREAD_BURSTS; seconds *= 2) {
+    const joined = new Map<number, readonly [number, number]>();
+    for (const [startedAt, turns] of bursts) {
+      const stretch = Math.floor(startedAt / seconds);
+      const earlier = joined.get(stretch);
+      joined.set(
+        stretch,
+        earlier === undefined ? [startedAt, turns] : [earlier[0], earlier[1] + turns],
+      );
+    }
+    coarse = [...joined.values()];
+  }
+  return coarse;
+}
 
 export interface ProjectionStoreV2Shape {
   readonly searchThreadStream: (
@@ -15036,32 +15058,45 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           .map(([root]) => root);
       }
       if (members.length === 0) return { threads: [], messages: [] };
-      const turns = yield* sql<{
+      const bursts = yield* sql<{
         readonly thread_id: ThreadId;
         readonly turns: number;
+        readonly started_at: number;
         readonly last_at: number;
       }>`
-        SELECT thread_id, COUNT(*) AS turns, unixepoch(MAX(requested_at)) AS last_at
+        SELECT
+          thread_id,
+          COUNT(*) AS turns,
+          unixepoch(MIN(requested_at)) AS started_at,
+          unixepoch(MAX(requested_at)) AS last_at
         FROM orchestration_v2_projection_runs
         WHERE thread_id IN ${sql.in(members.map((row) => row.thread_id))}
           AND status NOT IN ('queued', 'rolled_back')
-        GROUP BY thread_id
+        GROUP BY thread_id, unixepoch(requested_at) / CAST(${THREAD_BURST_SECONDS} AS INTEGER)
+        ORDER BY started_at
       `;
-      const turnsOf = new Map(turns.map((row) => [row.thread_id, row]));
+      const burstsOf = Map.groupBy(bursts, (row) => row.thread_id);
       const memberIds = new Set(members.map((row) => row.thread_id));
       return {
-        threads: members.map((row) => ({
-          id: row.thread_id,
-          title: row.title,
-          rootThreadId: row.root_thread_id,
-          distance: row.distance,
-          parentThreadId: row.parent_thread_id,
-          relationshipToParent: row.relationship_to_parent,
-          forkedAtTurn: row.forked_at_turn,
-          startedAt: row.started_at,
-          lastActiveAt: turnsOf.get(row.thread_id)?.last_at ?? row.started_at,
-          turnCount: turnsOf.get(row.thread_id)?.turns ?? 0,
-        })),
+        threads: members.map((row) => {
+          const own = burstsOf.get(row.thread_id) ?? [];
+          return {
+            id: row.thread_id,
+            title: row.title,
+            rootThreadId: row.root_thread_id,
+            distance: row.distance,
+            parentThreadId: row.parent_thread_id,
+            relationshipToParent: row.relationship_to_parent,
+            forkedAtTurn: row.forked_at_turn,
+            startedAt: row.started_at,
+            lastActiveAt: own.at(-1)?.last_at ?? row.started_at,
+            turnCount: own.reduce((sum, burst) => sum + burst.turns, 0),
+            bursts:
+              row.relationship_to_parent === "subagent"
+                ? []
+                : coarsenThreadBursts(own.map((burst) => [burst.started_at, burst.turns])),
+          };
+        }),
         messages: [...messages.values()].filter(
           (row) => memberIds.has(row.fromThreadId) && memberIds.has(row.toThreadId),
         ),

@@ -2,6 +2,7 @@ import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadFamilyMember } from "@t3tools/contracts/orchestrationV2";
 import { describe, expect, it } from "vite-plus/test";
 
+import { layoutLiquidThreadFamily, type ThreadFamilyLiquid } from "./threadFamilyLiquid.ts";
 import {
   layoutThreadFamily,
   threadFamilyColor,
@@ -19,6 +20,7 @@ function member(
     readonly root?: string;
     readonly distance?: number;
     readonly start?: number;
+    readonly bursts?: OrchestrationV2ThreadFamilyMember["bursts"];
   } = {},
 ): OrchestrationV2ThreadFamilyMember {
   return {
@@ -31,7 +33,8 @@ function member(
     forkedAtTurn: null,
     startedAt: input.start ?? 0,
     lastActiveAt: input.start ?? 0,
-    turnCount: 1,
+    turnCount: input.bursts?.reduce((sum, [, turns]) => sum + turns, 0) ?? 1,
+    bursts: input.bursts ?? [],
   };
 }
 
@@ -76,18 +79,18 @@ describe("layoutThreadFamily", () => {
       const map = layout(lopsided, { current: title, width });
       expect(map.focus.thread.title).toBe(title);
       expect(map.focus.x).toBe(width / 2);
-      const forks = map.lines.filter((line) => line.role === "fork");
+      const forks = map.marks.filter((line) => line.role === "fork");
       const left = forks.filter((line) => line.x < width / 2);
       expect(Math.abs(left.length * 2 - forks.length)).toBeLessThanOrEqual(1);
       expect(new Set(forks.map((line) => line.bottom)).size).toBeLessThanOrEqual(1);
       expect(new Set(forks.map((line) => Math.round(line.x))).size).toBe(forks.length);
-      for (const { x } of map.lines) {
+      for (const { x } of map.marks) {
         expect(x).toBeGreaterThan(0);
         expect(x).toBeLessThan(width);
       }
       // A folded fork is counted on the thread it is folded into.
-      const hidden = map.lines.reduce((sum, line) => sum + line.hiddenForks, 0);
-      expect(map.lines.length + hidden).toBe(lopsided.length);
+      const hidden = map.marks.reduce((sum, line) => sum + line.hiddenForks, 0);
+      expect(map.marks.length + hidden).toBe(lopsided.length);
     }
   });
 
@@ -105,21 +108,21 @@ describe("layoutThreadFamily", () => {
       ["far", 2],
     ]);
     const tops = ["root", "peer", "far"].map(
-      (name) => map.lines.find((line) => line.thread.title === name)!.top,
+      (name) => map.marks.find((line) => line.thread.title === name)!.top,
     );
     expect(tops).toEqual([...tops].sort((a, b) => a - b));
-    expect([...threadFamilyRoute(map, { threads, messages }, id("far"))].sort()).toEqual([
+    expect([...threadFamilyRoute(map.marks, { threads, messages }, id("far"))].sort()).toEqual([
       "far",
       "peer",
       "peer root",
       "root",
     ]);
-    expect(layout(threads, { messages, maxDistance: 0 }).lines).toHaveLength(1);
+    expect(layout(threads, { messages, maxDistance: 0 }).marks).toHaveLength(1);
     // Too little height gives up the furthest family first.
     const short = layout(threads, { messages, maxHeight: map.height * 0.5 });
     expect(short.height).toBeLessThanOrEqual(map.height * 0.5);
     expect(short.focus.thread.title).toBe("root");
-    expect(short.lines.length).toBeLessThan(map.lines.length);
+    expect(short.marks.length).toBeLessThan(map.marks.length);
   });
 
   it("puts a subagent's family around the thread that started it", () => {
@@ -131,7 +134,7 @@ describe("layoutThreadFamily", () => {
       ],
       { current: "nested" },
     );
-    expect(map.lines.map((line) => line.thread.title)).toEqual(["root"]);
+    expect(map.marks.map((line) => line.thread.title)).toEqual(["root"]);
     expect(map.subagents.map((thread) => thread.title)).toEqual(["agent", "nested"]);
   });
 
@@ -144,8 +147,80 @@ describe("layoutThreadFamily", () => {
     for (const { title } of threads) {
       const map = layout(threads, { current: title });
       expect(map.focus.thread.title).toBe(title);
-      for (const { path } of map.lines) expect(path).not.toContain("NaN");
+      for (const { path } of map.marks) expect(path).not.toContain("NaN");
     }
+  });
+});
+
+describe("layoutLiquidThreadFamily", () => {
+  const liquid = (
+    threads: ReadonlyArray<OrchestrationV2ThreadFamilyMember>,
+    options: {
+      readonly current?: string;
+      readonly messages?: ReadonlyArray<ReturnType<typeof talk>>;
+      readonly maxHeight?: number;
+    } = {},
+  ): ThreadFamilyLiquid | null =>
+    layoutLiquidThreadFamily({
+      family: { threads, messages: options.messages ?? [] },
+      currentThreadId: id(options.current ?? threads[0]!.title),
+      width: 320,
+      maxDistance: 1,
+      maxHeight: options.maxHeight ?? Number.POSITIVE_INFINITY,
+    });
+  const shownAndFolded = (map: ThreadFamilyLiquid) =>
+    map.marks.length + map.marks.reduce((sum, mark) => sum + mark.hiddenForks, 0);
+
+  it("stacks every thread without overlap, around any of them", () => {
+    for (const { title } of lopsided) {
+      const map = liquid(lopsided, { current: title })!;
+      expect(map.focus.thread.title).toBe(title);
+      expect(map.marks).toHaveLength(lopsided.length);
+      for (const column of Map.groupBy(map.marks, (mark) => mark.x).values()) {
+        const bodies = [...column].sort((a, b) => a.top - b.top);
+        for (const [index, body] of bodies.entries()) {
+          expect(body.bottom).toBeLessThan(map.height);
+          expect(body.top).toBeGreaterThanOrEqual((bodies[index - 1]?.bottom ?? 0) - 0.001);
+        }
+      }
+    }
+  });
+
+  it("makes a body wide where its turns were dense and thin where it paused", () => {
+    const hour = 3600;
+    const day = 24 * hour;
+    const busy = Array.from({ length: 6 }, (_, index) => [index * hour, 8] as const);
+    const later = busy.map(([at, turns]) => [at + 9 * day, turns] as const);
+    const { focus } = liquid([member("root", { bursts: [...busy, ...later] })])!;
+    const widthAt = (share: number) => {
+      const station = Math.round(share * (focus.left.length - 1));
+      return focus.left[station]! + focus.right[station]!;
+    };
+    expect(Math.min(widthAt(0.25), widthAt(0.75))).toBeGreaterThan(widthAt(0.5) + 12);
+    // An older server sends no times. The body is still there.
+    const plain = liquid([member("root")])!.focus;
+    expect(Math.max(...plain.left)).toBeGreaterThan(5);
+    expect([...plain.left, ...plain.right, ...plain.heat].every(Number.isFinite)).toBe(true);
+  });
+
+  it("folds forks and leaves out families to fit, or gives up", () => {
+    const peers = Array.from({ length: 5 }, (_, index) =>
+      member(`peer ${index}`, { root: `peer ${index}`, distance: 1 }),
+    );
+    const threads = [...lopsided, ...peers];
+    const messages = peers.map(({ title }, index) => talk("root", title, index + 1));
+    const full = liquid(threads, { messages })!;
+    expect(full.marks).toHaveLength(threads.length);
+    expect(full.marks.find((mark) => mark.thread.title === "peer 4")?.messages).toBe(5);
+    for (let maxHeight = 460; maxHeight < full.height; maxHeight += 40) {
+      for (const { left, right, heat } of liquid(threads, { messages, maxHeight })!.marks) {
+        expect([...left, ...right, ...heat].every(Number.isFinite)).toBe(true);
+      }
+    }
+    const short = liquid(threads, { messages, maxHeight: 460 })!;
+    expect(short.height).toBeLessThanOrEqual(460);
+    expect(shownAndFolded(short) + short.hiddenFamilies).toBe(threads.length);
+    expect(liquid(threads, { messages, maxHeight: 80 })).toBeNull();
   });
 });
 

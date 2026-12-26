@@ -7,6 +7,7 @@ import {
   type ChatWidth,
   type HtmlPreviewWidth,
   type EffortDisplay,
+  type ThreadFamilyStyle,
   type EnvironmentIdentificationMode,
   MAX_APPEARANCE_CONTRAST,
   MAX_GLASS_OPACITY,
@@ -92,6 +93,11 @@ const EFFORT_DISPLAY_LABELS: Record<EffortDisplay, string | Msg> = {
   label: msg({ context: "show effort as a word" })`Word`,
   bars: msg({ context: "show effort as bars" })`Bars`,
   hidden: msg({ context: "do not show effort" })`Hidden`,
+};
+
+const THREAD_FAMILY_STYLE_LABELS: Record<ThreadFamilyStyle, string | Msg> = {
+  liquid: msg({ context: "thread family drawing style" })`Liquid`,
+  lines: msg({ context: "thread family drawing style" })`Lines`,
 };
 
 export function AppearanceSettingsPanel() {
@@ -484,6 +490,45 @@ export function AppearanceSettingsPanel() {
               }
               aria-label={gt`Show thread family beside chat`}
             />
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("thread-family-style")}
+          description={gt`Liquid shows when each thread was busy: wide where it had many turns, thin where it paused. Lines take less room, and stand in when a family is too big for the space.`}
+          resetAction={
+            settings.threadFamilyStyle !== DEFAULT_UNIFIED_SETTINGS.threadFamilyStyle ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset thread family style to default`}
+                onClick={() =>
+                  updateSettings({ threadFamilyStyle: DEFAULT_UNIFIED_SETTINGS.threadFamilyStyle })
+                }
+              />
+            ) : null
+          }
+          control={
+            <div className="w-full sm:w-40">
+              <Select
+                value={settings.threadFamilyStyle}
+                onValueChange={(value) => {
+                  if (value === "liquid" || value === "lines")
+                    updateSettings({ threadFamilyStyle: value });
+                }}
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="w-full min-w-0"
+                  aria-label={gt`Thread family style`}
+                >
+                  <SelectValue>
+                    {m(THREAD_FAMILY_STYLE_LABELS[settings.threadFamilyStyle])}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  <SelectItem value="liquid">{gt`Liquid (default)`}</SelectItem>
+                  <SelectItem value="lines">{m(THREAD_FAMILY_STYLE_LABELS.lines)}</SelectItem>
+                </SelectPopup>
+              </Select>
+            </div>
           }
         />
         <SettingsRow

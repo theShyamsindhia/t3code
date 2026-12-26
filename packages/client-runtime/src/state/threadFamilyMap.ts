@@ -1,11 +1,19 @@
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2ThreadFamilyActivity,
-  OrchestrationV2ThreadFamilyMember,
+  OrchestrationV2ThreadFamilyMember as Member,
   OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
 
-type Member = OrchestrationV2ThreadFamilyMember;
+import {
+  indexFamilies,
+  shapeFamily,
+  type FamilyShape,
+  type ThreadFamilyDrawing,
+  type ThreadFamilyMark,
+} from "./threadFamilyShape.ts";
+
+export type { ThreadFamilyDrawing, ThreadFamilyMark } from "./threadFamilyShape.ts";
 
 const EDGE = 3;
 /** Between neighbouring lines while their names fit under them. */
@@ -35,16 +43,9 @@ const MIN_FAMILY_WIDTH = 88;
 const MAX_FAMILY_WIDTH = 190;
 
 const MAX_TONE = 5;
-/** Past this many forks the exact best split is not worth searching for. */
-const MAX_SEARCHED_FORKS = 10;
 const MAX_FOCUS_CANDIDATES = 4;
 
-export interface ThreadFamilyLine {
-  readonly thread: Member;
-  /** `focus` is a family's middle line, `ancestor` a line above it, `fork` one beside it. */
-  readonly role: "focus" | "ancestor" | "fork";
-  /** 0 is the brightest line, the open thread's; `MAX_TONE` the faintest. */
-  readonly tone: number;
+export interface ThreadFamilyLine extends ThreadFamilyMark {
   /** Open SVG path. Every one has the same commands, so a line can move into another's place. */
   readonly path: string;
   readonly x: number;
@@ -57,8 +58,6 @@ export interface ThreadFamilyLine {
     /** False where neighbours are too close for it. */
     readonly shown: boolean;
   };
-  /** Forks folded away to keep the two sides even or the lines apart. */
-  readonly hiddenForks: number;
 }
 
 /** From the bottom of one family to the family its threads exchanged messages with. */
@@ -68,16 +67,8 @@ export interface ThreadFamilyLink {
   readonly path: string;
 }
 
-export interface ThreadFamilyMap {
-  readonly width: number;
-  readonly height: number;
-  readonly focus: ThreadFamilyLine;
-  readonly lines: ReadonlyArray<ThreadFamilyLine>;
+export interface ThreadFamilyMap extends ThreadFamilyDrawing<ThreadFamilyLine> {
   readonly links: ReadonlyArray<ThreadFamilyLink>;
-  /** The open thread's subagents, or those of the thread that started it. */
-  readonly subagents: ReadonlyArray<Member>;
-  /** Families left out for want of width. */
-  readonly hiddenFamilies: number;
 }
 
 const round = (value: number) => Math.round(value * 10) / 10;
@@ -95,146 +86,6 @@ function linePath(x: number, y0: number, y1: number, fromX = x, corner = 0): str
   ].join("");
 }
 
-interface Branch {
-  /** Lines from the middle: negative to the left. */
-  readonly lane: number;
-  readonly parentId: ThreadId;
-  /** The ancestor or focus the branch hangs from, as an index into the spine. */
-  readonly spineIndex: number;
-  readonly depth: number;
-}
-
-interface FamilyShape {
-  readonly focus: Member;
-  readonly spine: ReadonlyArray<Member>;
-  readonly branches: ReadonlyMap<ThreadId, Branch>;
-  readonly hiddenForks: ReadonlyMap<ThreadId, number>;
-  readonly lanesEachSide: number;
-}
-
-/** A family as one line down to `focus`, its other forks shared evenly between the two sides. */
-function shapeFamily(
-  members: ReadonlyArray<Member>,
-  focus: Member,
-  maxLanesEachSide: number,
-): FamilyShape {
-  const byId = new Map(members.map((member) => [member.id, member]));
-  const spine = [focus];
-  for (;;) {
-    const parentId = spine[0]!.parentThreadId;
-    const parent = parentId === null ? undefined : byId.get(parentId);
-    if (parent === undefined || spine.includes(parent)) break;
-    spine.unshift(parent);
-  }
-  const spineIndex = new Map(spine.map((member, index) => [member.id, index]));
-  const childrenOf = new Map<ThreadId, Member[]>();
-  for (const member of members) {
-    if (spineIndex.has(member.id)) continue;
-    // A thread whose parent is gone or hidden still belongs to the family, so it joins at the top.
-    const parentId =
-      member.parentThreadId !== null && byId.has(member.parentThreadId)
-        ? member.parentThreadId
-        : spine[0]!.id;
-    const siblings = childrenOf.get(parentId);
-    if (siblings) siblings.push(member);
-    else childrenOf.set(parentId, [member]);
-  }
-
-  const folded = new Set<ThreadId>();
-  const hiddenForks = new Map<ThreadId, number>();
-  const visibleChildren = (id: ThreadId) =>
-    (childrenOf.get(id) ?? []).filter((child) => !folded.has(child.id));
-  const sizeOf = (member: Member): number =>
-    1 + visibleChildren(member.id).reduce((sum, child) => sum + sizeOf(child), 0);
-
-  const split = () => {
-    const forks = spine.flatMap((parent, index) =>
-      visibleChildren(parent.id).map((member) => ({ member, index, size: sizeOf(member) })),
-    );
-    const searched = Math.min(forks.length, MAX_SEARCHED_FORKS);
-    let best = { cost: Number.POSITIVE_INFINITY, mask: 0 };
-    const goesLeft = (mask: number, fork: number) =>
-      fork < searched ? ((mask >> fork) & 1) === 1 : fork % 2 === 1;
-    for (let mask = 0; mask < 1 << searched; mask += 1) {
-      let balance = 0;
-      const perParent = new Map<number, number>();
-      for (const [fork, { index, size }] of forks.entries()) {
-        const side = goesLeft(mask, fork) ? -1 : 1;
-        balance += side * size;
-        perParent.set(index, (perParent.get(index) ?? 0) + side);
-      }
-      let cost = Math.abs(balance) * 10 + (balance < 0 ? 0.5 : 0);
-      for (const lean of perParent.values()) cost += Math.abs(lean);
-      if (cost < best.cost) best = { cost, mask };
-    }
-    const branches = new Map<ThreadId, Branch>();
-    const lanes = { left: 0, right: 0 };
-    for (const side of [-1, 1] as const) {
-      const key = side < 0 ? "left" : "right";
-      const place = (member: Member, parentId: ThreadId, index: number, depth: number) => {
-        lanes[key] += 1;
-        branches.set(member.id, { lane: side * lanes[key], parentId, spineIndex: index, depth });
-        for (const child of visibleChildren(member.id).sort((a, b) => sizeOf(a) - sizeOf(b))) {
-          place(child, member.id, index, depth + 1);
-        }
-      };
-      // Lower forks go inside, so no line crosses another.
-      for (const { member, index } of forks
-        .filter((_, fork) => goesLeft(best.mask, fork) === side < 0)
-        .sort((a, b) => b.index - a.index || a.size - b.size)) {
-        place(member, spine[index]!.id, index, 0);
-      }
-    }
-    return { branches, lanes };
-  };
-
-  let current = split();
-  for (;;) {
-    const { left, right } = current.lanes;
-    const widest = Math.max(left, right);
-    if (Math.abs(left - right) <= 1 && widest <= maxLanesEachSide) break;
-    const heavySide = left > right ? -1 : 1;
-    // Fold the thread furthest from the focus into its parent, the quietest first.
-    const furthest = [...current.branches]
-      .filter(
-        ([id, branch]) => Math.sign(branch.lane) === heavySide && visibleChildren(id).length === 0,
-      )
-      .map(([id, branch]) => ({
-        member: byId.get(id)!,
-        parentId: branch.parentId,
-        hops: spine.length - 1 - branch.spineIndex + branch.depth,
-      }))
-      .sort((a, b) => b.hops - a.hops || a.member.lastActiveAt - b.member.lastActiveAt)[0];
-    if (furthest === undefined) break;
-    const { member, parentId } = furthest;
-    folded.add(member.id);
-    hiddenForks.set(
-      parentId,
-      (hiddenForks.get(parentId) ?? 0) + 1 + (hiddenForks.get(member.id) ?? 0),
-    );
-    current = split();
-  }
-  return {
-    focus,
-    spine,
-    branches: current.branches,
-    hiddenForks,
-    lanesEachSide: Math.max(current.lanes.left, current.lanes.right),
-  };
-}
-
-/** The thread drawn as a line for `threadId`: itself, or the thread that started a subagent. */
-function lineOwner(byId: ReadonlyMap<ThreadId, Member>, threadId: ThreadId): Member | undefined {
-  const seen = new Set<ThreadId>();
-  let member = byId.get(threadId);
-  while (member?.relationshipToParent === "subagent" && member.parentThreadId !== null) {
-    if (seen.has(member.id)) return undefined;
-    seen.add(member.id);
-    member = byId.get(member.parentThreadId);
-  }
-  return member;
-}
-
 function layoutAt(input: {
   readonly family: OrchestrationV2ThreadFamilyActivity;
   readonly currentThreadId: ThreadId;
@@ -242,36 +93,9 @@ function layoutAt(input: {
   readonly maxDistance: number;
   readonly stretch: number;
 }): ThreadFamilyMap | null {
-  const byId = new Map(input.family.threads.map((thread) => [thread.id, thread]));
-  const focus = lineOwner(byId, input.currentThreadId);
-  if (focus === undefined) return null;
-  const families = new Map<ThreadId, Member[]>();
-  for (const thread of input.family.threads) {
-    if (thread.relationshipToParent === "subagent") continue;
-    const members = families.get(thread.rootThreadId);
-    if (members) members.push(thread);
-    else families.set(thread.rootThreadId, [thread]);
-  }
-
-  /** Messages between two families, by the thread on the far side. */
-  const talkBetween = (near: ThreadId, far: ThreadId) => {
-    const talk = new Map<ThreadId, number>();
-    for (const { fromThreadId, toThreadId, count } of input.family.messages) {
-      const from = byId.get(fromThreadId);
-      const to = byId.get(toThreadId);
-      if (from === undefined || to === undefined) continue;
-      const other =
-        from.rootThreadId === near && to.rootThreadId === far
-          ? to
-          : to.rootThreadId === near && from.rootThreadId === far
-            ? from
-            : null;
-      if (other !== null) talk.set(other.id, (talk.get(other.id) ?? 0) + count);
-    }
-    return talk;
-  };
-  const total = (talk: ReadonlyMap<ThreadId, number>) =>
-    [...talk.values()].reduce((sum, count) => sum + count, 0);
+  const index = indexFamilies(input.family, input.currentThreadId);
+  if (index === null) return null;
+  const { byId, focus, families, subagents } = index;
 
   const lines: ThreadFamilyLine[] = [];
   const links: ThreadFamilyLink[] = [];
@@ -301,10 +125,13 @@ function layoutAt(input: {
     const shape = family.candidates
       .slice(0, MAX_FOCUS_CANDIDATES)
       .map((candidate) =>
-        shapeFamily(families.get(candidate.rootThreadId) ?? [candidate], candidate, maxLanes),
+        shapeFamily(families.get(candidate.rootThreadId) ?? [candidate], candidate, {
+          maxForksEachSide: maxLanes,
+          even: true,
+        }),
       )
       .reduce((best, next) => (foldedBy(next) < foldedBy(best) ? next : best));
-    const widestGap = family.width / (shape.lanesEachSide * 2 + 1);
+    const widestGap = family.width / (shape.forksEachSide * 2 + 1);
     const showsNames = widestGap >= NAMED_GAP * scale;
     const gap = Math.min(widestGap, (showsNames ? WIDE_GAP : NARROW_GAP) * scale);
     const corner = Math.min(CORNER, gap / 2);
@@ -325,11 +152,11 @@ function layoutAt(input: {
     const hiddenForksOf = (id: ThreadId) => shape.hiddenForks.get(id) ?? 0;
 
     const turnOff = new Map<ThreadId, number>();
-    for (const [index, thread] of shape.spine.entries()) {
-      const isFocus = index === last;
-      const top = spineTop + index * ANCESTOR_HEIGHT + (index > 0 ? 3 : 0);
-      const bottom = isFocus ? end : spineTop + (index + 1) * ANCESTOR_HEIGHT - 3;
-      turnOff.set(thread.id, spineTop + index * ANCESTOR_HEIGHT + (isFocus ? 30 : 40));
+    for (const [place, thread] of shape.spine.entries()) {
+      const isFocus = place === last;
+      const top = spineTop + place * ANCESTOR_HEIGHT + (place > 0 ? 3 : 0);
+      const bottom = isFocus ? end : spineTop + (place + 1) * ANCESTOR_HEIGHT - 3;
+      turnOff.set(thread.id, spineTop + place * ANCESTOR_HEIGHT + (isFocus ? 30 : 40));
       lines.push({
         thread,
         role: isFocus ? "focus" : "ancestor",
@@ -350,7 +177,7 @@ function layoutAt(input: {
               lines: family.labelWidth === null ? 1 : 2,
               shown: true,
             }
-          : index === 0
+          : place === 0
             ? { side: "above", width: Math.min(260, family.width), lines: 1, shown: true }
             : {
                 side: "beside",
@@ -388,12 +215,7 @@ function layoutAt(input: {
     const foot = end + LABEL_OFFSET + (family.labelWidth === null ? 20 : FOCUS_LABEL_HEIGHT);
     height = Math.max(height, foot);
     if (distance === input.maxDistance) return;
-    const near = shape.focus.rootThreadId;
-    const next = [...families.keys()]
-      .filter((root) => !reached.has(root))
-      .map((root) => ({ root, talk: talkBetween(near, root) }))
-      .filter(({ talk }) => talk.size > 0)
-      .sort((a, b) => total(b.talk) - total(a.talk));
+    const next = index.neighboursOf(shape.focus.rootThreadId, reached);
     const fitting = Math.max(1, Math.floor(family.width / MIN_FAMILY_WIDTH));
     const drawn = next.slice(0, fitting);
     hiddenFamilies += next.length - drawn.length;
@@ -410,8 +232,8 @@ function layoutAt(input: {
     const linkTop = foot + 4;
     const linkBottom = linkTop + (single ? LINK_HEIGHT : SPLIT_LINK_HEIGHT);
     const middle = (linkTop + linkBottom) / 2;
-    for (const [index, { root, talk }] of drawn.entries()) {
-      const nextX = x + (index - (drawn.length - 1) / 2) * spacing;
+    for (const [place, { root, talkedWith, candidates }] of drawn.entries()) {
+      const nextX = x + (place - (drawn.length - 1) / 2) * spacing;
       const bend = Math.min(12, Math.abs(nextX - x) / 2);
       links.push({
         rootThreadId: root,
@@ -421,12 +243,9 @@ function layoutAt(input: {
             ? linePath(nextX, linkTop, linkBottom)
             : `M${round(x)},${round(linkTop)}L${round(x)},${round(middle - bend)}${linePath(nextX, middle, linkBottom, x, bend)}`,
       });
-      const members = families.get(root)!;
       drawFamily({
-        candidates: members
-          .filter((member) => talk.has(member.id))
-          .sort((a, b) => talk.get(b.id)! - talk.get(a.id)!),
-        talkedWith: talk,
+        candidates,
+        talkedWith,
         distance: distance + 1,
         x: nextX,
         top: linkBottom + 8,
@@ -448,12 +267,9 @@ function layoutAt(input: {
     width: input.width,
     height,
     focus: lines.find((line) => line.thread.id === focus.id)!,
-    lines,
+    marks: lines,
     links,
-    subagents: input.family.threads.filter(
-      (thread) =>
-        thread.relationshipToParent === "subagent" && lineOwner(byId, thread.id)?.id === focus.id,
-    ),
+    subagents,
     hiddenFamilies,
   };
 }
@@ -479,14 +295,14 @@ export function layoutThreadFamily(input: {
   return null;
 }
 
-/** The lines and families between a drawn thread and the open one, and who the thread talked to. */
+/** The threads and families between a drawn thread and the open one, and who the thread talked to. */
 export function threadFamilyRoute(
-  map: ThreadFamilyMap,
+  marks: ReadonlyArray<ThreadFamilyMark>,
   family: OrchestrationV2ThreadFamilyActivity,
   threadId: ThreadId,
 ): ReadonlySet<ThreadId> {
   const byId = new Map(family.threads.map((thread) => [thread.id, thread]));
-  const drawn = new Set(map.lines.map((line) => line.thread.id));
+  const drawn = new Set(marks.map((mark) => mark.thread.id));
   const upFrom = (id: ThreadId) => {
     const chain: ThreadId[] = [];
     let next: ThreadId | null = id;
@@ -498,7 +314,7 @@ export function threadFamilyRoute(
   };
   const route = new Set<ThreadId>();
   const focusOf = (rootThreadId: ThreadId) =>
-    map.lines.find((line) => line.role === "focus" && line.thread.rootThreadId === rootThreadId);
+    marks.find((mark) => mark.role === "focus" && mark.thread.rootThreadId === rootThreadId);
   let from: ThreadId | undefined = threadId;
   while (from !== undefined) {
     const { rootThreadId, distance }: Member = byId.get(from)!;
@@ -514,17 +330,17 @@ export function threadFamilyRoute(
       }
     }
     // Families hang from the one that led to them, whose middle line is the nearest above.
-    const above: ThreadFamilyLine | undefined = map.lines
+    const above = marks
       .filter(
-        (line) =>
-          line.role === "focus" &&
-          line.thread.distance === distance - 1 &&
+        (mark) =>
+          mark.role === "focus" &&
+          mark.thread.distance === distance - 1 &&
           family.messages.some(({ fromThreadId, toThreadId }) => {
             const roots = [
               byId.get(fromThreadId)?.rootThreadId,
               byId.get(toThreadId)?.rootThreadId,
             ];
-            return roots.includes(rootThreadId) && roots.includes(line.thread.rootThreadId);
+            return roots.includes(rootThreadId) && roots.includes(mark.thread.rootThreadId);
           }),
       )
       .at(0);

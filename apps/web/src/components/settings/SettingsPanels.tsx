@@ -511,6 +511,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.threadFamilyStripEnabled !== DEFAULT_UNIFIED_SETTINGS.threadFamilyStripEnabled
       ? [gt`Thread family beside chat`]
       : []),
+    ...(settings.threadFamilyStyle !== DEFAULT_UNIFIED_SETTINGS.threadFamilyStyle
+      ? [gt`Thread family style`]
+      : []),
     ...(settings.threadFamilyMessagesShown !== DEFAULT_UNIFIED_SETTINGS.threadFamilyMessagesShown
       ? [gt`Messages between threads`]
       : []),
@@ -738,6 +741,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sculptedInterfaceEnabled: DEFAULT_UNIFIED_SETTINGS.sculptedInterfaceEnabled,
       effortDisplay: DEFAULT_UNIFIED_SETTINGS.effortDisplay,
       threadFamilyStripEnabled: DEFAULT_UNIFIED_SETTINGS.threadFamilyStripEnabled,
+      threadFamilyStyle: DEFAULT_UNIFIED_SETTINGS.threadFamilyStyle,
       threadFamilyMessagesShown: DEFAULT_UNIFIED_SETTINGS.threadFamilyMessagesShown,
       mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
       language: DEFAULT_UNIFIED_SETTINGS.language,

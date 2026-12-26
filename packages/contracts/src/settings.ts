@@ -375,6 +375,10 @@ export const HtmlPreviewWidth = Schema.Literals(["chat", "wide", "full"]);
 export type HtmlPreviewWidth = typeof HtmlPreviewWidth.Type;
 
 /** How the composer shows reasoning effort: the level's name, rising bars, or only in the picker. */
+/** How a thread's family is drawn. Each style is its own drawing of the same threads. */
+export const ThreadFamilyStyle = Schema.Literals(["liquid", "lines"]);
+export type ThreadFamilyStyle = typeof ThreadFamilyStyle.Type;
+
 export const EffortDisplay = Schema.Literals(["label", "bars", "hidden"]);
 export type EffortDisplay = typeof EffortDisplay.Type;
 
@@ -484,6 +488,9 @@ export const ClientSettingsSchema = Schema.Struct({
   effortDisplay: EffortDisplay.pipe(Schema.withDecodingDefault(Effect.succeed("label" as const))),
   /** Draws a thread's forks and subagents beside the chat while there is room. */
   threadFamilyStripEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  threadFamilyStyle: ThreadFamilyStyle.pipe(
+    Schema.withDecodingDefault(Effect.succeed("liquid" as const)),
+  ),
   /** Colours given to threads in the family drawing, by thread key. Unknown ones are ignored. */
   threadFamilyColors: Schema.Record(Schema.String, Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),

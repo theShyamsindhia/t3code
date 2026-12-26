@@ -4784,6 +4784,13 @@ const OrchestrationV2ThreadFamilyMember = Schema.Struct({
   startedAt: Schema.Int,
   lastActiveAt: Schema.Int,
   turnCount: NonNegativeInt,
+  /**
+   * When its turns ran: `[epoch seconds, turns]`, oldest first. Coarser the more a thread has, and
+   * empty for subagents.
+   */
+  bursts: Schema.Array(Schema.Tuple([Schema.Int, NonNegativeInt])).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
 });
 export type OrchestrationV2ThreadFamilyMember = typeof OrchestrationV2ThreadFamilyMember.Type;
 

@@ -449,6 +449,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("lineage forks subagents parent tree branches map timeline")],
   },
   {
+    id: "thread-family-style",
+    title: msg("Thread family style"),
+    to: "/settings/appearance",
+    searchTerms: [msg("lineage forks drawing look liquid lines view")],
+  },
+  {
     id: "math-rendering",
     title: msg("Render math"),
     to: "/settings/appearance",
